@@ -5,7 +5,8 @@ use quorum_tests::*;
 use quorum_tx::witness;
 use silverscript_abi::ArtifactValue;
 
-const START: AccState = AccState { ts: 0, work: 0, blue_score: 0, sum_dt: 0, sum_h_dt: 0, last_h: 0 };
+const START: AccState = AccState { ts: 0, work: 0, blue_score: 0, sum_dt: 0, sum_h_dt: 0, last_h: 0, sum_p_dt: 0, sum_hp_dt: 0, last_price: 0 };
+const PRICE: i64 = 2_586_000;
 
 #[tokio::test]
 async fn chain_shape_and_witness_matches_consensus() {
@@ -82,8 +83,12 @@ impl Env {
     }
 
     fn tx_for(&self, w: &witness::Witness, claimed: Option<AccState>, value_out: u64) -> kaspa_consensus_core::tx::Transaction {
-        let next = claimed.unwrap_or_else(|| expected_next(&self.state, w, subsidy_of(w), work_of(w)));
-        refresh_tx(self.outpoint, &self.state, &next, w, self.value, value_out)
+        self.tx_with_price(w, claimed, value_out, &PriceBatch::honest(PRICE, w.ts as i64))
+    }
+
+    fn tx_with_price(&self, w: &witness::Witness, claimed: Option<AccState>, value_out: u64, p: &PriceBatch) -> kaspa_consensus_core::tx::Transaction {
+        let next = claimed.unwrap_or_else(|| expected_next(&self.state, w, subsidy_of(w), work_of(w), p.price));
+        refresh_tx(self.outpoint, &self.state, &next, w, p, self.value, value_out)
     }
 
     fn mempool(&self, tx: &kaspa_consensus_core::tx::Transaction) -> Result<(), String> {
@@ -110,7 +115,7 @@ impl Env {
         self.mempool(&tx).expect("mempool");
         let st = self.mine(vec![tx.clone()]).await.expect("block");
         assert!(matches!(st, BlockStatus::StatusUTXOValid), "{st:?}");
-        self.state = expected_next(&self.state, w, subsidy_of(w), work_of(w));
+        self.state = expected_next(&self.state, w, subsidy_of(w), work_of(w), PRICE);
         self.outpoint = TransactionOutpoint::new(tx.id(), 0);
         self.value -= 100_000;
     }
@@ -126,6 +131,8 @@ async fn honest_refreshes_are_accepted_and_the_state_follows_the_chain() {
     e.accept(&w2).await;
     let dt = (w2.ts - w1.ts) as i64;
     assert!(dt > 0 && e.state.sum_dt == dt && e.state.last_h > 0, "{:?}", e.state);
+    assert_eq!(e.state.sum_p_dt, PRICE * dt);
+    assert!(e.state.sum_hp_dt > 0, "{:?}", e.state);
 }
 
 async fn refused(e: &mut Env, tx: kaspa_consensus_core::tx::Transaction, what: &str) {
@@ -164,11 +171,11 @@ async fn attacks_are_refused() {
     w.ts += 1;
     { let t = e.tx_for(&w, None, e.value - 100_000); refused(&mut e, t, "horodatage falsifié").await; }
 
-    let mut honest = expected_next(&e.state, &good, subsidy_of(&good), work_of(&good));
+    let mut honest = expected_next(&e.state, &good, subsidy_of(&good), work_of(&good), PRICE);
     honest.last_h *= 2;
     { let t = e.tx_for(&good, Some(honest), e.value - 100_000); refused(&mut e, t, "H gonflé dans l'état suivant").await; }
 
-    let mut honest = expected_next(&e.state, &good, subsidy_of(&good), work_of(&good));
+    let mut honest = expected_next(&e.state, &good, subsidy_of(&good), work_of(&good), PRICE);
     honest.sum_h_dt += 1;
     { let t = e.tx_for(&good, Some(honest), e.value - 100_000); refused(&mut e, t, "somme H·dt gonflée").await; }
 
@@ -176,6 +183,20 @@ async fn attacks_are_refused() {
 
     let older = e.witness(2);
     { let t = e.tx_for(&older, None, e.value - 100_000); refused(&mut e, t, "relevé plus ancien que l'état").await; }
+
+    let batch = PriceBatch { voters: vec![0, 1, 2, 3], ..PriceBatch::honest(PRICE, good.ts as i64) };
+    let mut four = batch.clone();
+    four.voters = vec![0, 1, 2, 3, 3];
+    { let t = e.tx_with_price(&good, None, e.value - 100_000, &four); refused(&mut e, t, "un oracle compté deux fois").await; }
+
+    let bad_price = PriceBatch { price: PRICE * 2, signed_price: PRICE, ..PriceBatch::honest(PRICE, good.ts as i64) };
+    { let t = e.tx_with_price(&good, None, e.value - 100_000, &bad_price); refused(&mut e, t, "prix différent de celui signé").await; }
+
+    let stale_price = PriceBatch { price_ts: good.ts as i64 - 7_200, signed_ts: good.ts as i64 - 7_200, ..PriceBatch::honest(PRICE, good.ts as i64) };
+    { let t = e.tx_with_price(&good, None, e.value - 100_000, &stale_price); refused(&mut e, t, "prix signé trop ancien").await; }
+
+    let two = PriceBatch { voters: vec![0, 1, 2, 3, 4], signed_price: PRICE + 1, ..PriceBatch::honest(PRICE, good.ts as i64) };
+    { let t = e.tx_with_price(&good, None, e.value - 100_000, &two); refused(&mut e, t, "signatures sur un autre prix").await; }
 
     let ok = e.tx_for(&good, None, e.value - 100_000);
     assert!(e.mempool(&ok).is_ok(), "le relevé honnête passe toujours après les attaques");
@@ -190,4 +211,18 @@ async fn a_block_older_than_finality_is_refused() {
     let fresh = e.witness(13);
     let tx = e.tx_for(&fresh, None, e.value - 100_000);
     assert!(e.mempool(&tx).is_ok(), "un bloc récent passe");
+}
+
+#[test]
+fn the_python_oracle_vector_is_read_identically_by_rust() {
+    let v: serde_json::Value = serde_json::from_str(include_str!("../interfaces/qrm1_vector.json")).unwrap();
+    let ts = v["timestamp"].as_i64().unwrap();
+    let price = v["price_e8"].as_i64().unwrap();
+    assert_eq!(hex(&price_message(ts, price)), v["message"].as_str().unwrap());
+    assert_eq!(hex(&price_digest(ts, price)), v["digest"].as_str().unwrap());
+    let sig: Vec<u8> = (0..64).map(|i| u8::from_str_radix(&v["signature"].as_str().unwrap()[2 * i..2 * i + 2], 16).unwrap()).collect();
+    let pk = oracle_secrets()[0].x_only_public_key().0;
+    assert_eq!(hex(&pk.serialize()), v["pubkey"].as_str().unwrap());
+    let sig = secp256k1::schnorr::Signature::from_slice(&sig).unwrap();
+    secp256k1::SECP256K1.verify_schnorr(&sig, &secp256k1::Message::from_digest(price_digest(ts, price)), &pk).expect("signature Python valide pour secp256k1");
 }

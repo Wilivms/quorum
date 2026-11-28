@@ -1,16 +1,22 @@
 pragma silverscript ^0.1.0;
 
-contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt, int initSumHDt, int initLastH, int loBytes, int msPerUnit, int k100) {
+contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt, int initSumHDt, int initLastH, int initSumPDt, int initSumHpDt, int initLastPrice, int loBytes, int msPerUnit, int k100, pubkey[] oracles) {
     int lastTs = initTs;
     int lastWork = initWork;
     int lastBlueScore = initBlueScore;
     int sumDt = initSumDt;
     int sumHDt = initSumHDt;
     int lastH = initLastH;
+    int sumPDt = initSumPDt;
+    int sumHpDt = initSumHpDt;
+    int lastPrice = initLastPrice;
 
     int constant MAX_DEPTH = 6;
     int constant MAX_HI = 8;
     int constant FEE = 100000;
+    int constant QUORUM = 5;
+    int constant SEATS = 7;
+    int constant MAX_PRICE_AGE = 3600;
 
     entry refresh(
         byte[32] blockHash,
@@ -24,7 +30,11 @@ contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt,
         byte[] workLo,
         byte[] payload,
         byte[] path,
-        int depth
+        int depth,
+        int price,
+        int priceTs,
+        int[] voters,
+        datasig[] sigs
     ) {
         byte[32] commit = OpChainblockSeqCommit(blockHash);
 
@@ -69,10 +79,30 @@ contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt,
 
         int subsidy = int(byte[8](payload.slice(8, 16)));
 
+        require(voters.length == QUORUM);
+        require(sigs.length == QUORUM);
+        require(price > 0);
+        int age = ts / msPerUnit - priceTs;
+        require(age <= MAX_PRICE_AGE);
+        require(age >= 0 - MAX_PRICE_AGE);
+        byte[32] feed = byte[32](0x07e5b7936109b8666881935414cc23c5c3329b56999bae1af605f64f38ca89f7);
+        byte[] priceMsg = byte[](0x51524d3101746e3130) + OpNum2Bin(priceTs, 8) + byte[](0x01) + byte[](feed) + byte[](0x0000000000000000) + OpNum2Bin(price, 8);
+        byte[32] priceDigest = sha256(priceMsg);
+        int previousVoter = -1;
+        for(i, 0, QUORUM, QUORUM) {
+            int v = voters[i];
+            require(v > previousVoter);
+            require(v < SEATS);
+            previousVoter = v;
+            require(checkMsgSig(sigs[i], priceDigest, oracles[v]));
+        }
+
         int dt = 0;
         int h = 0;
         int newSumDt = sumDt;
         int newSumHDt = sumHDt;
+        int newSumPDt = sumPDt;
+        int newSumHpDt = sumHpDt;
         if (lastTs > 0) {
             dt = (ts - lastTs) / msPerUnit;
             int dw = work - lastWork;
@@ -82,6 +112,8 @@ contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt,
             h = subsidy * dt * k100 / dw / 100;
             newSumDt = sumDt + dt;
             newSumHDt = sumHDt + h * dt;
+            newSumPDt = sumPDt + price * dt;
+            newSumHpDt = sumHpDt + (price * h / 100000000) * dt;
         }
 
         require(tx.outputs[0].value >= tx.inputs[this.activeInputIndex].value - FEE);
@@ -91,7 +123,10 @@ contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt,
             lastBlueScore: blueScore,
             sumDt: newSumDt,
             sumHDt: newSumHDt,
-            lastH: h
+            lastH: h,
+            sumPDt: newSumPDt,
+            sumHpDt: newSumHpDt,
+            lastPrice: price
         });
     }
 }
