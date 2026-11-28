@@ -1,0 +1,99 @@
+pragma silverscript ^0.1.0;
+
+contract Accumulator(int initTs, int initWork, int initBlueScore) {
+    int lastTs = initTs;
+    int lastWork = initWork;
+    int lastBlueScore = initBlueScore;
+    int sumDt = 0;
+    int sumHDt = 0;
+    int lastH = 0;
+
+    int constant WORK_SHIFT_BYTES = 7;
+    int constant K100 = 119904;
+    int constant MAX_DEPTH = 6;
+    int constant MAX_HI = 8;
+    int constant FEE = 100000;
+
+    entry refresh(
+        byte[32] blockHash,
+        byte[32] parentCommit,
+        byte[32] activityRoot,
+        int ts,
+        int daa,
+        int blueScore,
+        byte[32] mergedHash,
+        byte[] workHi,
+        byte[] workLo,
+        byte[] payload,
+        byte[] path,
+        int depth
+    ) {
+        byte[32] commit = OpChainblockSeqCommit(blockHash);
+
+        require(workHi.length >= 1);
+        require(workHi.length <= MAX_HI);
+        require(workLo.length == WORK_SHIFT_BYTES);
+        require(workHi.slice(0, 1) != byte[](0x00));
+        require(payload.length >= 16);
+        require(depth <= MAX_DEPTH);
+        require(path.length == depth * 33);
+
+        byte[32] payloadKey = byte[32](0x5061796c6f616444696765737400000000000000000000000000000000000000);
+        byte[32] leafKey = byte[32](0x536571436f6d6d69744d696e65725061796c6f61644c65616600000000000000);
+        byte[32] ctxKey = byte[32](0x536571436f6d6d69744d65726765736574436f6e746578740000000000000000);
+        byte[32] branchKey = byte[32](0x536571436f6d6d69746d656e744d65726b6c654272616e636848617368000000);
+
+        byte[] payloadHash = byte[](blake3WithKey(payload, payloadKey));
+        byte[] workBytes = workHi + workLo;
+        byte[] leafData = byte[](mergedHash) + OpNum2Bin(workBytes.length, 8) + workBytes + payloadHash;
+        byte[32] node = blake3WithKey(leafData, leafKey);
+
+        for(i, 0, depth, MAX_DEPTH) {
+            byte[] step = path.slice(i * 33, i * 33 + 33);
+            byte[] sibling = step.slice(0, 32);
+            if (step.slice(32, 33) == byte[](0x00)) {
+                node = blake3WithKey(byte[](node) + sibling, branchKey);
+            } else {
+                node = blake3WithKey(sibling + byte[](node), branchKey);
+            }
+        }
+
+        byte[32] contextHash = blake3WithKey(OpNum2Bin(ts, 8) + OpNum2Bin(daa, 8) + OpNum2Bin(blueScore, 8), ctxKey);
+        byte[32] payloadAndCtx = blake3WithKey(byte[](contextHash) + byte[](node), branchKey);
+        byte[32] stateRoot = blake3WithKey(byte[](activityRoot) + byte[](payloadAndCtx), branchKey);
+        byte[32] expected = blake3WithKey(byte[](parentCommit) + byte[](stateRoot), branchKey);
+        require(expected == commit);
+
+        int work = 0;
+        for(i, 0, workHi.length, MAX_HI) {
+            work = work * 256 + unsigned(workHi[i]);
+        }
+
+        int subsidy = int(byte[8](payload.slice(8, 16)));
+
+        int dt = 0;
+        int h = 0;
+        int newSumDt = sumDt;
+        int newSumHDt = sumHDt;
+        if (lastTs > 0) {
+            dt = ts - lastTs;
+            int dw = work - lastWork;
+            require(dt > 0);
+            require(dw > 0);
+            require(blueScore > lastBlueScore);
+            h = subsidy * dt * K100 / dw / 100;
+            newSumDt = sumDt + dt;
+            newSumHDt = sumHDt + h * dt;
+        }
+
+        require(tx.outputs[0].value >= tx.inputs[this.activeInputIndex].value - FEE);
+        validateOutputState(0, State {
+            lastTs: ts,
+            lastWork: work,
+            lastBlueScore: blueScore,
+            sumDt: newSumDt,
+            sumHDt: newSumHDt,
+            lastH: h
+        });
+    }
+}

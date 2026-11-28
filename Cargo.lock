@@ -2225,6 +2225,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "kaspa-seq-commit"
+version = "2.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "42ec32e3ad3564713e0e8d423125ab5f8b6aee63e89553af62ba951fc1ad181e"
+dependencies = [
+ "kaspa-hashes",
+ "kaspa-merkle",
+ "kaspa-smt",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "kaspa-smt"
 version = "2.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3011,7 +3023,10 @@ dependencies = [
  "hex",
  "kaspa-addresses",
  "kaspa-consensus-core",
+ "kaspa-hashes",
+ "kaspa-merkle",
  "kaspa-rpc-core",
+ "kaspa-seq-commit",
  "kaspa-txscript",
  "kaspa-wrpc-client",
  "rand 0.8.8",
