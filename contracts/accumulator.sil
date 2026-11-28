@@ -113,7 +113,7 @@ contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt,
             newSumDt = sumDt + dt;
             newSumHDt = sumHDt + h * dt;
             newSumPDt = sumPDt + price * dt;
-            newSumHpDt = sumHpDt + (price * h / 100000000) * dt;
+            newSumHpDt = sumHpDt + (price * (h / 1000) / 100000) * dt;
         }
 
         require(tx.outputs[0].value >= tx.inputs[this.activeInputIndex].value - FEE);

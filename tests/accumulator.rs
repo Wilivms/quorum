@@ -226,3 +226,32 @@ fn the_python_oracle_vector_is_read_identically_by_rust() {
     let sig = secp256k1::schnorr::Signature::from_slice(&sig).unwrap();
     secp256k1::SECP256K1.verify_schnorr(&sig, &secp256k1::Message::from_digest(price_digest(ts, price)), &pk).expect("signature Python valide pour secp256k1");
 }
+
+#[tokio::test]
+async fn a_merged_block_proven_through_a_merkle_path_is_accepted() {
+    let mut e = env(5).await;
+    let base = e.tip;
+    let a = 100u64.into();
+    let b = 101u64.into();
+    e.consensus.add_empty_utxo_valid_block_with_parents(a, vec![base]).await.unwrap();
+    e.consensus.add_empty_utxo_valid_block_with_parents(b, vec![base]).await.unwrap();
+    let merge = 102u64.into();
+    e.consensus.add_empty_utxo_valid_block_with_parents(merge, vec![a, b]).await.unwrap();
+    e.tip = merge;
+    e.next_id = 103;
+    for _ in 0..2 {
+        let h = e.next_id.into();
+        e.next_id += 1;
+        e.consensus.add_empty_utxo_valid_block_with_parents(h, vec![e.tip]).await.unwrap();
+        e.tip = h;
+    }
+    let cb = chain_block(&e.consensus, merge);
+    assert_eq!(cb.mergeset.len(), 2, "le bloc de fusion absorbe deux blocs");
+    for leaf in 0..2 {
+        let w = witness::build(&cb, leaf, LO_BYTES as usize);
+        assert_eq!(w.expected_commit, e.consensus.get_header(merge).unwrap().accepted_id_merkle_root);
+        assert_eq!(w.depth, 1);
+        let tx = e.tx_for(&w, None, e.value - 100_000);
+        assert!(e.mempool(&tx).is_ok(), "feuille {leaf} refusée");
+    }
+}

@@ -54,10 +54,25 @@ pub fn start(config: &Config, initial: &[(TransactionOutpoint, UtxoEntry)]) -> T
 
 pub fn chain_block(consensus: &TestConsensus, hash: Hash) -> ChainBlock {
     let header = consensus.get_header(hash).unwrap();
-    let parent = header.direct_parents()[0];
+    let gd = consensus.get_ghostdag_data(hash).unwrap();
+    let parent = gd.selected_parent;
     let parent_header = consensus.get_header(parent).unwrap();
     let lane = consensus.seq_commit_lane_proof(hash, Hash::from_bytes([0; 32]));
-    let parent_block = consensus.get_block(parent).unwrap();
+    let mut others: Vec<_> = gd
+        .mergeset_blues
+        .iter()
+        .chain(gd.mergeset_reds.iter())
+        .filter(|h| **h != parent)
+        .map(|h| (consensus.get_header(*h).unwrap().blue_work, *h))
+        .collect();
+    others.sort();
+    let merged = |h: Hash| MergedBlock {
+        hash: h,
+        blue_work_be: consensus.get_header(h).unwrap().blue_work.to_be_bytes(),
+        coinbase_payload: consensus.get_block(h).unwrap().transactions[0].payload.clone(),
+    };
+    let mut mergeset = vec![merged(parent)];
+    mergeset.extend(others.into_iter().map(|(_, h)| merged(h)));
     ChainBlock {
         hash,
         parent_commit: lane.parent_seq_commit,
@@ -66,11 +81,7 @@ pub fn chain_block(consensus: &TestConsensus, hash: Hash) -> ChainBlock {
         parent_timestamp: parent_header.timestamp,
         daa_score: header.daa_score,
         blue_score: header.blue_score,
-        mergeset: vec![MergedBlock {
-            hash: parent,
-            blue_work_be: parent_header.blue_work.to_be_bytes(),
-            coinbase_payload: parent_block.transactions[0].payload.clone(),
-        }],
+        mergeset,
     }
 }
 
@@ -101,7 +112,7 @@ pub struct AccState {
 
 pub const LO_BYTES: i64 = 0;
 pub const MS_PER_UNIT: i64 = 1;
-pub const K100: i64 = 1;
+pub const K100: i64 = 1000;
 
 pub fn oracle_secrets() -> Vec<secp256k1::Keypair> {
     (1u8..=7).map(|i| secp256k1::Keypair::from_seckey_slice(secp256k1::SECP256K1, &[i; 32]).unwrap()).collect()
@@ -197,7 +208,7 @@ pub fn expected_next(prev: &AccState, w: &Witness, subsidy: i64, work: i64, pric
         next.sum_h_dt = prev.sum_h_dt + h * dt;
         next.last_h = h;
         next.sum_p_dt = prev.sum_p_dt + price * dt;
-        next.sum_hp_dt = prev.sum_hp_dt + (price * h / 100_000_000) * dt;
+        next.sum_hp_dt = prev.sum_hp_dt + (price * (h / 1000) / 100_000) * dt;
     }
     next
 }

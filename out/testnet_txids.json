@@ -4,5 +4,17 @@
     "purpose": "financement ANCHOR + payload « QRM1 G1 anchor 2026-11-28 »",
     "amount_sompi": 10000000000,
     "explorer": "https://explorer-tn10.kaspa.org/txs/7a9bab2a4c3e8be907da715c8019aaa7c9cbc0714aa9b5e3f211dd4f623f3255"
+  },
+  {
+    "txid": "82b50426091e067ade233fab115e6df8f25369f6586083f0b9d5fdfaa358610a",
+    "purpose": "création du covenant accumulateur (genèse, 10 KAS)",
+    "amount_sompi": 1000000000,
+    "explorer": "https://explorer-tn10.kaspa.org/txs/82b50426091e067ade233fab115e6df8f25369f6586083f0b9d5fdfaa358610a"
+  },
+  {
+    "txid": "c4771c358ec733b603f8ba6047138a8e4d240ad533f076e8db5140e97fe07869",
+    "purpose": "création du covenant accumulateur (genèse, 10 KAS)",
+    "amount_sompi": 1000000000,
+    "explorer": "https://explorer-tn10.kaspa.org/txs/c4771c358ec733b603f8ba6047138a8e4d240ad533f076e8db5140e97fe07869"
   }
 ]

@@ -24,8 +24,52 @@ async fn main() {
     let covenant = Hash::from_str(&saved.covenant_id).unwrap();
     let outpoint = TransactionOutpoint::new(Hash::from_str(&saved.txid).unwrap(), saved.index);
     let tx: Transaction = refresh_tx(outpoint, &saved.state, &next, &w, &batch, covenant, saved.value, saved.value - FEE);
+    if std::env::var("DRYRUN").is_ok() {
+        dry_run(&tx, &saved, &batch, x, header_commit);
+        return;
+    }
     let txid = tn.submit_raw(&tx).await.expect("envoi");
     ledger::record(Path::new("out/testnet_txids.json"), &txid, &format!("relevé de l'accumulateur au bloc {x} (blue_score {})", cb.blue_score), saved.value - FEE).unwrap();
     store::save(&store::Saved { txid: txid.clone(), index: 0, value: saved.value - FEE, state: next, ..saved });
     println!("tx {txid}\nétat {next:?}");
+}
+
+struct Accessor(Hash, Hash);
+
+impl kaspa_txscript::SeqCommitAccessor for Accessor {
+    fn is_chain_ancestor_from_pov(&self, h: Hash) -> Option<bool> {
+        Some(h == self.0)
+    }
+    fn seq_commitment_within_depth(&self, h: Hash) -> Option<Hash> {
+        (h == self.0).then_some(self.1)
+    }
+}
+
+fn dry_run(tx: &Transaction, saved: &store::Saved, batch: &PriceBatch, x: Hash, commit: Hash) {
+    use kaspa_consensus_core::hashing::sighash::SigHashReusedValuesUnsync;
+    use kaspa_consensus_core::tx::{PopulatedTransaction, UtxoEntry, VerifiableTransaction};
+    use kaspa_txscript::{caches::Cache, covenants::CovenantsContext, EngineCtx, EngineFlags, TxScriptEngine};
+    let acc = compile(&saved.state, pubkeys_value(batch));
+    let entry = UtxoEntry::new(saved.value, kaspa_txscript::pay_to_script_hash_script(&bytecode(&acc)), 0, false, Some(Hash::from_str(&saved.covenant_id).unwrap()));
+    let populated = PopulatedTransaction::new(tx, vec![entry]);
+    let cov = CovenantsContext::from_tx(&populated).expect("contexte covenant");
+    let acc_fn = Accessor(x, commit);
+    let reused = SigHashReusedValuesUnsync::new();
+    let cache = Cache::new(100);
+    let mut trace = Vec::new();
+    let res = {
+        let mut vm = TxScriptEngine::from_transaction_input(
+            &populated,
+            &tx.inputs[0],
+            0,
+            populated.utxo(0).unwrap(),
+            EngineCtx::new(&cache).with_reused(&reused).with_covenants_ctx(&cov).with_seq_commit_accessor(&acc_fn),
+            EngineFlags { sigop_script_units: 0.into() },
+        )
+        .with_opcode_execution_log_buffer(&mut trace);
+        vm.execute()
+    };
+    let t = String::from_utf8_lossy(&trace);
+    let lines: Vec<&str> = t.lines().collect();
+    println!("résultat {res:?}\n{}", lines[lines.len().saturating_sub(25)..].join("\n"));
 }

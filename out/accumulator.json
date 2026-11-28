@@ -1,0 +1,17 @@
+{
+  "covenant_id": "7ad0a5e9a389bfa5714dab82eaad74c65555edbbe9f9c2443157bab1fc473381",
+  "txid": "c4771c358ec733b603f8ba6047138a8e4d240ad533f076e8db5140e97fe07869",
+  "index": 0,
+  "value": 1000000000,
+  "state": {
+    "ts": 0,
+    "work": 0,
+    "blue_score": 0,
+    "sum_dt": 0,
+    "sum_h_dt": 0,
+    "last_h": 0,
+    "sum_p_dt": 0,
+    "sum_hp_dt": 0,
+    "last_price": 0
+  }
+}

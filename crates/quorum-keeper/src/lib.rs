@@ -11,9 +11,9 @@ use silverscript_lang::compiler::{compile_to_sil_abi_artifact_with_options, Comp
 pub mod chain;
 
 pub const SOURCE: &str = include_str!("../../../contracts/accumulator.sil");
-pub const LO_BYTES: i64 = 7;
+pub const LO_BYTES: i64 = 4;
 pub const MS_PER_UNIT: i64 = 1000;
-pub const K100: i64 = 119904;
+pub const K100: i64 = 2011656;
 pub const FEE: u64 = 10_000_000;
 pub const COMPUTE_BUDGET: u16 = 500;
 
@@ -72,7 +72,7 @@ pub fn expected_next(prev: &State, w: &Witness, batch: &PriceBatch) -> State {
         next.sum_h_dt = prev.sum_h_dt + h * dt;
         next.last_h = h;
         next.sum_p_dt = prev.sum_p_dt + batch.price_e8 * dt;
-        next.sum_hp_dt = prev.sum_hp_dt + (batch.price_e8 * h / 100_000_000) * dt;
+        next.sum_hp_dt = prev.sum_hp_dt + (batch.price_e8 * (h / 1000) / 100_000) * dt;
     }
     next
 }
