@@ -1,0 +1,294 @@
+pragma silverscript ^0.1.0;
+
+contract Vault(
+    byte[32] accCov,
+    byte[32] accTemplate,
+    int accPrefixLen,
+    int accSuffixLen,
+    byte[32] collarTemplate,
+    int collarPrefixLen,
+    int collarSuffixLen,
+    byte[32] routerTemplate,
+    int routerPrefixLen,
+    int routerSuffixLen,
+    byte[32] shareTemplate,
+    int sharePrefixLen,
+    int shareSuffixLen,
+    byte[32] qsenCov,
+    byte[32] qjunCov,
+    int floorBps,
+    int capBps,
+    int tenor,
+    int window,
+    int pausePct,
+    int initSeniorPrincipal,
+    int initJuniorPrincipal,
+    int initSeniorShares,
+    int initJuniorShares,
+    int initExposure
+) {
+    int seniorPrincipal = initSeniorPrincipal;
+    int juniorPrincipal = initJuniorPrincipal;
+    int seniorShares = initSeniorShares;
+    int juniorShares = initJuniorShares;
+    int exposure = initExposure;
+
+    int constant MAX_EXPOSURE_BPS = 2500;
+    int constant MIN_JUNIOR_BPS = 2500;
+    int constant SENIOR_GAIN_BPS = 3000;
+    int constant PUT_COLL_BPS = 6000;
+    int constant CALL_COLL_BPS = 4000;
+    int constant SIZE_BPS = 9000;
+    int constant MONTH_OVER_14_DAYS_PCT = 214;
+    int constant DECAY_BPS = 9715;
+
+    struct AccState {
+        int lastTs;
+        int lastWork;
+        int lastBlueScore;
+        int sumDt;
+        int sumHDt;
+        int lastH;
+        int sumPDt;
+        int sumHpDt;
+        int lastPrice;
+        int cpTs;
+        int cpWork;
+        int rateCur;
+        int ratePrev;
+    }
+
+    struct CollarState {
+        byte[32] miner;
+        byte[32] vaultCov;
+        int notional;
+        int floorHp;
+        int capHp;
+        int tenor;
+        int window;
+        int w0Dt;
+        int w0PDt;
+        int w0HpDt;
+        int putColl;
+        int calledAt;
+        int calledSide;
+    }
+
+    struct RouterState {
+        byte[32] miner;
+        int bucketStart;
+        int cur;
+        int prev;
+        byte[32] collarCov;
+    }
+
+    struct ShareState {
+        int amount;
+        byte[32] owner;
+        byte owner_scheme;
+        byte borrow_scheme;
+        byte[32] borrow_guard;
+        byte[32] extension_commitment;
+    }
+
+    function mulDiv(int a, int b, int d) : (int) {
+        int r = (a / 100000) * (b / 100000) / (d / 100000) * 100000;
+        return(r);
+    }
+
+    function navs(int assets) : (int, int) {
+        int principal = seniorPrincipal + juniorPrincipal;
+        int sv = 0;
+        if (assets >= principal) {
+            sv = seniorPrincipal + (assets - principal) * SENIOR_GAIN_BPS / 10000;
+        } else {
+            int jv = juniorPrincipal - (principal - assets);
+            if (jv < 0) {
+                jv = 0;
+            }
+            sv = assets - jv;
+        }
+        return(sv, assets - sv);
+    }
+
+    function keep(int newValue, int sp, int jp, int ss, int js, int ex, bool checkExposure, bool checkJunior) {
+        int me = this.activeInputIndex;
+        require(OpAuthOutputCount(me) == 1);
+        int o = OpAuthOutputIdx(me, 0);
+        require(tx.outputs[o].value == newValue);
+        require(ex >= 0);
+        int assets = newValue + ex;
+        if (checkExposure) {
+            require(ex * 10000 <= assets * MAX_EXPOSURE_BPS);
+        }
+        if (checkJunior) {
+            int principal = sp + jp;
+            int jv = 0;
+            if (assets >= principal) {
+                jv = assets - (sp + (assets - principal) * SENIOR_GAIN_BPS / 10000);
+            } else {
+                jv = jp - (principal - assets);
+            }
+            require(jv * 10000 >= assets * MIN_JUNIOR_BPS);
+        }
+        validateOutputState(o, State {
+            seniorPrincipal: sp,
+            juniorPrincipal: jp,
+            seniorShares: ss,
+            juniorShares: js,
+            exposure: ex
+        });
+    }
+
+    function shareOut(int idx, byte[32] cov, int amount, byte[32] owner, byte scheme, byte[] prefix, byte[] suffix) {
+        require(OpOutputCovenantId(idx) == cov);
+        validateOutputStateWithTemplate(idx, ShareState {
+            amount: amount,
+            owner: owner,
+            owner_scheme: scheme,
+            borrow_scheme: byte(0x00),
+            borrow_guard: byte[32](0x0000000000000000000000000000000000000000000000000000000000000000),
+            extension_commitment: byte[32](0x0000000000000000000000000000000000000000000000000000000000000000)
+        }, prefix, suffix, shareTemplate);
+    }
+
+    function reserveIn(int idx, byte[32] cov) : (int) {
+        require(OpInputCovenantId(idx) == cov);
+        ShareState r = readInputStateWithTemplate(idx, sharePrefixLen, shareSuffixLen, shareTemplate);
+        require(r.owner == OpInputCovenantId(this.activeInputIndex));
+        require(r.owner_scheme == byte(0x04));
+        return(r.amount);
+    }
+
+    entry deposit(int tranche, int amount, byte[32] depositor, int reserveIdx, int reserveOut, int holderOut, byte[] sharePrefix, byte[] shareSuffix) {
+        require(amount > 0);
+        require(tranche == 0 || tranche == 1);
+        int me = this.activeInputIndex;
+        int value = tx.inputs[me].value;
+        (int sv, int jv) = navs(value + exposure);
+        byte[32] cov = qsenCov;
+        int supply = seniorShares;
+        int nav = sv;
+        if (tranche == 1) {
+            cov = qjunCov;
+            supply = juniorShares;
+            nav = jv;
+        }
+        int shares = amount;
+        if (supply > 0) {
+            require(nav > 0);
+            (int s) = mulDiv(amount, supply, nav);
+            shares = s;
+        }
+        require(shares > 0);
+        (int reserve) = reserveIn(reserveIdx, cov);
+        shareOut(reserveOut, cov, reserve - shares, OpInputCovenantId(me), byte(0x04), sharePrefix, shareSuffix);
+        shareOut(holderOut, cov, shares, depositor, byte(0x00), sharePrefix, shareSuffix);
+        if (tranche == 0) {
+            keep(value + amount, seniorPrincipal + amount, juniorPrincipal, seniorShares + shares, juniorShares, exposure, false, true);
+        } else {
+            keep(value + amount, seniorPrincipal, juniorPrincipal + amount, seniorShares, juniorShares + shares, exposure, false, false);
+        }
+    }
+
+    entry withdraw(int tranche, int holderIdx, int reserveIdx, int reserveOut, int payOut, byte[] sharePrefix, byte[] shareSuffix) {
+        require(tranche == 0 || tranche == 1);
+        int me = this.activeInputIndex;
+        int value = tx.inputs[me].value;
+        (int sv, int jv) = navs(value + exposure);
+        byte[32] cov = qsenCov;
+        int supply = seniorShares;
+        int nav = sv;
+        int principal = seniorPrincipal;
+        if (tranche == 1) {
+            cov = qjunCov;
+            supply = juniorShares;
+            nav = jv;
+            principal = juniorPrincipal;
+        }
+        require(OpInputCovenantId(holderIdx) == cov);
+        ShareState h = readInputStateWithTemplate(holderIdx, sharePrefixLen, shareSuffixLen, shareTemplate);
+        require(h.owner_scheme == byte(0x00));
+        int shares = h.amount;
+        require(shares > 0);
+        require(shares <= supply);
+        (int reserve) = reserveIn(reserveIdx, cov);
+        shareOut(reserveOut, cov, reserve + shares, OpInputCovenantId(me), byte(0x04), sharePrefix, shareSuffix);
+        (int payout) = mulDiv(shares, nav, supply);
+        (int principalOut) = mulDiv(principal, shares, supply);
+        require(payout <= value);
+        byte[36] lock = new ScriptPubKeyP2PK(pubkey(h.owner));
+        require(tx.outputs[payOut].scriptPubKey == byte[](lock));
+        require(tx.outputs[payOut].value == payout);
+        if (tranche == 0) {
+            keep(value - payout, seniorPrincipal - principalOut, juniorPrincipal, seniorShares - shares, juniorShares, exposure, true, false);
+        } else {
+            keep(value - payout, seniorPrincipal, juniorPrincipal - principalOut, seniorShares, juniorShares - shares, exposure, true, true);
+        }
+    }
+
+    function routerFromZero(int routerIdx, byte[32] miner, byte[32] genesisTxid, int genesisIndex, int genesisOut, int genesisValue, byte[] routerPrefix, byte[] routerSuffix) {
+        require(templateHash(routerPrefix, routerSuffix) == routerTemplate);
+        byte[] zeroTail = byte[](0x080000000000000000080000000000000000080000000000000000200000000000000000000000000000000000000000000000000000000000000000);
+        byte[] genesisScript = routerPrefix + byte[](0x20) + byte[](miner) + zeroTail + routerSuffix;
+        byte[37] spk = new ScriptPubKeyP2SHFromRedeemScript(genesisScript);
+        byte[] spkBytes = byte[](spk);
+        byte[] preimage = byte[](genesisTxid) + OpNum2Bin(genesisIndex, 4) + OpNum2Bin(1, 8) + OpNum2Bin(genesisOut, 4) + OpNum2Bin(genesisValue, 8) + spkBytes.slice(0, 2) + OpNum2Bin(35, 8) + spkBytes.slice(2, 37);
+        require(blake2bWithKey(preimage, byte[]("CovenantID")) == OpInputCovenantId(routerIdx));
+    }
+
+    entry write(int accIdx, int routerIdx, int collarOut, int notional, byte[] collarPrefix, byte[] collarSuffix, byte[32] genesisTxid, int genesisIndex, int genesisOut, int genesisValue, byte[] routerPrefix, byte[] routerSuffix) {
+        require(notional > 0);
+        int me = this.activeInputIndex;
+        int value = tx.inputs[me].value;
+
+        require(OpInputCovenantId(accIdx) == accCov);
+        AccState a = readInputStateWithTemplate(accIdx, accPrefixLen, accSuffixLen, accTemplate);
+        require(a.lastH > 0);
+        if (a.ratePrev > 0) {
+            require(a.rateCur * 100 <= a.ratePrev * (100 + pausePct));
+        }
+
+        RouterState r = readInputStateWithTemplate(routerIdx, routerPrefixLen, routerSuffixLen, routerTemplate);
+        routerFromZero(routerIdx, r.miner, genesisTxid, genesisIndex, genesisOut, genesisValue, routerPrefix, routerSuffix);
+        int production = r.cur + r.prev;
+        int revenue = notional * a.lastH;
+        require(revenue * 10000 <= production * MONTH_OVER_14_DAYS_PCT / 100 * SIZE_BPS);
+
+        int putColl = revenue * PUT_COLL_BPS / 10000;
+        int minCallColl = revenue * CALL_COLL_BPS / 10000;
+        require(tx.outputs[collarOut].value >= putColl + minCallColl);
+        require(putColl <= value);
+
+        int spotHp = a.lastPrice * (a.lastH / 1000) / 100000;
+        int base = spotHp * DECAY_BPS / 10000;
+        validateOutputStateWithTemplate(collarOut, CollarState {
+            miner: r.miner,
+            vaultCov: OpInputCovenantId(me),
+            notional: notional,
+            floorHp: base * floorBps / 10000,
+            capHp: base * capBps / 10000,
+            tenor: tenor,
+            window: window,
+            w0Dt: a.sumDt,
+            w0PDt: a.sumPDt,
+            w0HpDt: a.sumHpDt,
+            putColl: putColl,
+            calledAt: 0,
+            calledSide: 0
+        }, collarPrefix, collarSuffix, collarTemplate);
+
+        keep(value - putColl, seniorPrincipal, juniorPrincipal, seniorShares, juniorShares, exposure + putColl, true, true);
+    }
+
+    entry receive(int collarIdx) {
+        int me = this.activeInputIndex;
+        CollarState c = readInputStateWithTemplate(collarIdx, collarPrefixLen, collarSuffixLen, collarTemplate);
+        require(c.vaultCov == OpInputCovenantId(me));
+        require(OpAuthOutputCount(collarIdx) == 0);
+        require(c.putColl <= exposure);
+        int o = OpAuthOutputIdx(me, 0);
+        keep(tx.outputs[o].value, seniorPrincipal, juniorPrincipal, seniorShares, juniorShares, exposure - c.putColl, false, false);
+        require(tx.outputs[o].value >= tx.inputs[me].value);
+    }
+}

@@ -47,13 +47,55 @@ One covenant per miner position holds both legs: the vault's put collateral and 
 
 Tests (`tests/collar.rs`, 9 tests, TestConsensus): put paid to the miner, call paid to the vault, collateral returned inside the collar. Refused: settlement before expiry; one sompi too many to the miner or the vault, or kept by the keeper; a collar recreated at settlement; an accumulator from another covenant; a margin call on a covered side; liquidation inside the window or after a top-up; lifting a call without a top-up. Two collars written at different times settle on their own periods, and B cannot be settled on A's numbers. A day-by-day sweep shows settlement refused on days 1 to 29 and accepted from day 30. 121 hostile mutants of an honest settlement are all refused.
 
-### 4. Price agent and signed feed (`agents/`, Python, 32 tests)
+### 4. Vault in two tranches, KCC-20-style shares, coinbase router
+
+**Vault (`contracts/vault.sil`).** A single covenant holds the free KAS, and its state tracks senior and junior principal, the share supply of each tranche, and the exposure (put collateral locked in open collars).
+- **Waterfall.** If the vault has gained, the senior keeps its principal plus 30 % of the gain and the junior takes the rest. If it has lost, the junior absorbs the loss first and the senior is repaid at par until the junior is wiped out.
+- **Ratio checks.** Every new risk (writing a collar) checks exposure ≤ 25 % of assets and junior ≥ 25 % of assets. A senior deposit checks the junior ratio, a senior withdrawal the exposure ratio, and a junior withdrawal both. Settlements and junior top-ups are never blocked, so a loss cannot lock the vault.
+- **`deposit`.** Releases shares from the tranche's reserve token at NAV.
+- **`withdraw`.** Takes the holder's shares back into the reserve and pays NAV to the holder's key. The holder signs the token move; the vault only checks the amounts.
+- **`write`.** Builds the collar from the accumulator, never from the caller:
+  - floor and cap come from the policy applied to the spot hashprice times 2^(−0.5/12);
+  - put collateral is 0.6 × N × H and call collateral at least 0.4 × N × H;
+  - the write snapshot is the accumulator's sums;
+  - new writes pause when the accumulator's work rate over the last checkpoint period exceeds the previous one by more than `pausePct` (15 %);
+  - the size is capped at 0.9 × the router's proven production, scaled from 14 days to the month.
+- **`receive`.** Releases the exposure of a settled collar that names this vault.
+
+**Shares (`contracts/share.sil`).** qSEN and qJUN are token covenants with the KCC-20 state layout (`amount, owner, owner_scheme, borrow_scheme, borrow_guard, extension_commitment`) and the KCC-1 leader/delegator transfer, with conservation of amounts. Supported owner schemes are `p2pk-schnorr/v1` and `covenant-id/v1`; borrowing is disabled. That is a subset of KCC-20, not a conformant implementation (the standard requires the three borrow schemes). Each tranche's reserve is owned by the vault's covenant ID, so only a transaction that spends the vault can move it.
+
+**Coinbase router (`contracts/router.sil`, `contracts/inbox.sil`).** The miner points its coinbase at an inbox script that can only be spent together with its router.
+- `collect` counts only inputs for which `OpTxInputIsCoinbase` is true and that pay that inbox. It keeps the production of two buckets of `bucketDaa` DAA, pays the miner, and sends 20 % to the bound collar's call collateral.
+- `bind` needs the miner's signature.
+- The vault checks the router's lineage. It recomputes the router's KIP-20 covenant ID from a genesis output whose state has zero production, so a router created with forged production is refused.
+
+Tests (TestConsensus):
+- Vault, 8 tests:
+  - shares at NAV, with one extra share refused;
+  - a senior deposit that would push the junior under 25 % refused, junior deposit accepted;
+  - redemption at NAV, with one sompi more or another payee refused;
+  - writing within limits, with exposure above 25 %, a floor off by one, forged write sums or call collateral under 0.4 × H refused;
+  - size capped by proven production;
+  - pause;
+  - settlement releasing the exposure, and refused if it does not;
+  - junior absorbs a loss while the senior redeems at par;
+  - router with forged production refused.
+- Shares, 3 tests: signed transfer; unsigned transfer, wrong signer, inflation, unsupported owner scheme, delegator without signature and reserve spent without the vault all refused; reserve release with the vault; two-owner merge.
+- Router, 3 tests: production counted from coinbases; inflated production, short miner payout, ordinary output counted as coinbase and inbox swept without the router all refused; 20 % routed to the bound collar, and one sompi less or no routing refused; binding without the miner's signature refused.
+
+Limits:
+- Collateral is counted at par in the NAV (no mark-to-market).
+- `mulDiv` works in units of 10⁵ sompi, which bounds a pool to about 1 million KAS before an overflow refuses the transaction.
+- A collar not written by the vault but naming it can still lower the recorded exposure, though only by donating the same amount to the vault.
+- The 1 % network cap for miners who prove nothing is not implemented: writing requires a router.
+
+### 5. Price agent and signed feed (`agents/`, Python, 32 tests)
 - `data.py`: re-downloads KAS/USDT daily closes (Gate.io) and the network hashrate (api.kaspa.org).
 - `pricing.py`: computes `H` from emission and hashrate (matches the node's 1.9445 KAS block reward to 0.5 %), the regime (ASIC wave if hashrate +25 % in 30 days), and the cap that gives the vault a 1 %/month expected gain. The cap is computed on the history and on a jump-diffusion model, and **the lowest of the two is published**. Losses are counted in KAS at the average settlement price. On 27 Nov: floor 80 %, cap 115.4 % (history) vs 126.4 % (model). On the history the put never needed more than 0.28 × H of collateral in calm windows and 0.32 × H in wave windows, against 0.6 × H posted.
 - `qrm1.py`, `bip340.py`: our oracle envelope `QRM1` (not to be confused with the official KCC-1 standard) and a pure-Python BIP340 checked against the official test vector.
 - `oracle_service.py`: the single signed price source, with a median over three venues, a refusal on divergence, and the same circuit breaker as the contract (20 % per hour).
 
-### 5. TN10 (`crates/quorum-tx`, `crates/quorum-keeper`)
+### 6. TN10 (`crates/quorum-tx`, `crates/quorum-keeper`)
 A Rust transaction layer over wRPC (network id checked before every send, mainnet addresses refused, every transaction logged to `out/testnet_txids.json`), a covenant deployer and a keeper that builds the witness from node RPC and refreshes the accumulator.
 
 Transactions (all in `out/testnet_txids.json`, each with its explorer link; abandoned ones carry a `note`):
@@ -70,7 +112,7 @@ Five earlier covenant deployments in that file were abandoned, each with its rea
 
 - Single price source (jury decision at 14:00): the 5-of-7 oracle quorum, the bond, the second quorum and the oracle fees are out of scope. See `docs/DECISIONS.md`.
 - The accumulator reads the hashrate of the network it runs on. TN10's hashrate is not Kaspa mainnet's.
-- Not built yet: the senior/junior vault with KCC-20 shares, the coinbase router, the advisor and supervisor agents, the keyless MCP server, the collar on TN10. The risk model and the backtests exist as design notes and as the price agent above.
+- Not built yet: the collar, vault and router on TN10, the advisor and supervisor agents, the keyless MCP server, the demo. The risk model and the backtests exist as design notes and as the price agent above.
 - Data: one ASIC wave in the history; the 5 % cost of hashrate rental used in the manipulation analysis is an assumption.
 - The AI never holds a key and never spends. Nothing in this repository gives an agent signing authority.
 - The time-weighted price sums use the price signed at each refresh for the whole interval since the previous one, so a keeper that only refreshes at chosen moments can tilt the average. Anyone can refresh, and frequent refreshes bound the effect; it is not tested yet.
@@ -91,9 +133,9 @@ Our miners would vote the price (in the KSD design) and also buy protection, so 
 ## Layout
 
 ```
-contracts/    accumulator.sil, collar.sil
+contracts/    accumulator.sil, collar.sil, vault.sil, share.sil, router.sil, inbox.sil
 crates/       quorum-tx (wRPC, witness builder, fund), quorum-keeper (deploy, refresh)
-tests/        TestConsensus tests for the accumulator and the collar
+tests/        TestConsensus tests: accumulator, collar, vault, share, router
 agents/       data, price agent, QRM1, signed price source (pytest)
 interfaces/   QRM1 reference vector
 data/         market data downloaded on 28 Nov

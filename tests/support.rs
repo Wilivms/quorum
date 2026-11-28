@@ -826,3 +826,145 @@ pub fn trace_input(tx: &Transaction, entries: Vec<UtxoEntry>, idx: usize) -> (St
     let ops: Vec<String> = t.lines().filter_map(|l| l.split("Executing opcode: ").nth(1).map(|s| s.split(',').next().unwrap_or("").to_string())).collect();
     (format!("{res:?}"), ops[ops.len().saturating_sub(30)..].to_vec())
 }
+
+pub const VAULT_SOURCE: &str = include_str!("../contracts/vault.sil");
+pub const QSEN: [u8; 32] = [0x51; 32];
+pub const QJUN: [u8; 32] = [0x52; 32];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct VaultState {
+    pub senior_principal: i64,
+    pub junior_principal: i64,
+    pub senior_shares: i64,
+    pub junior_shares: i64,
+    pub exposure: i64,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct VaultPolicy {
+    pub floor_bps: i64,
+    pub cap_bps: i64,
+    pub tenor: i64,
+    pub window: i64,
+    pub pause_pct: i64,
+}
+
+pub const POLICY: VaultPolicy = VaultPolicy { floor_bps: 8000, cap_bps: 11540, tenor: 5, window: 2, pause_pct: 15 };
+
+pub fn template_bytes(a: &SilAbiArtifact) -> (Vec<u8>, Vec<u8>) {
+    let c = a.contracts.values().next().unwrap();
+    let span = &c.compiled.state_span;
+    let code = &c.compiled.bytecode;
+    (code[..span.offset].to_vec(), code[span.offset + span.len..].to_vec())
+}
+
+pub fn any_terms() -> Terms {
+    Terms { notional: 1, floor_hp: 1, cap_hp: 1, tenor: 1, window: 1, w0_dt: 0, w0_p_dt: 0, w0_hp_dt: 0, put_coll: 0, called_at: 0, called_side: 0 }
+}
+
+pub fn any_router() -> RouterState {
+    RouterState { miner: [1; 32], bucket_start: 0, cur: 0, prev: 0, collar_cov: [0; 32] }
+}
+
+pub fn any_share() -> ShareState {
+    ShareState { amount: 0, owner: [0; 32], scheme: 0 }
+}
+
+pub fn vault_args(s: &VaultState, p: &VaultPolicy) -> Vec<ArtifactValue> {
+    let (acc_t, acc_p, acc_s) = template_parts(&acc_at(&START));
+    let (col_t, col_p, col_s) = template_parts(&collar_at(&any_terms()));
+    let (rt_t, rt_p, rt_s) = template_parts(&router_at(&any_router()));
+    let (sh_t, sh_p, sh_s) = template_parts(&share_at(&any_share()));
+    let b = |x: &[u8]| ArtifactValue::Bytes(x.to_vec());
+    let i = ArtifactValue::Int;
+    vec![
+        b(&COV), b(&acc_t), i(acc_p), i(acc_s),
+        b(&col_t), i(col_p), i(col_s),
+        b(&rt_t), i(rt_p), i(rt_s),
+        b(&sh_t), i(sh_p), i(sh_s),
+        b(&QSEN), b(&QJUN),
+        i(p.floor_bps), i(p.cap_bps), i(p.tenor), i(p.window), i(p.pause_pct),
+        i(s.senior_principal), i(s.junior_principal), i(s.senior_shares), i(s.junior_shares), i(s.exposure),
+    ]
+}
+
+pub fn vault_real(s: &VaultState, p: &VaultPolicy) -> SilAbiArtifact {
+    compile(VAULT_SOURCE, &vault_args(s, p))
+}
+
+pub fn navs(s: &VaultState, assets: i64) -> (i64, i64) {
+    let principal = s.senior_principal + s.junior_principal;
+    let sv = if assets >= principal {
+        s.senior_principal + (assets - principal) * 3000 / 10000
+    } else {
+        let jv = (s.junior_principal - (principal - assets)).max(0);
+        assets - jv
+    };
+    (sv, assets - sv)
+}
+
+pub fn mul_div(a: i64, b: i64, d: i64) -> i64 {
+    (a / 100_000) * (b / 100_000) / (d / 100_000) * 100_000
+}
+
+pub struct RouterUtxo {
+    pub cov: Hash,
+    pub outpoint: TransactionOutpoint,
+    pub state: RouterState,
+    pub value: u64,
+    pub genesis: (TransactionOutpoint, u32, u64),
+}
+
+pub fn router_utxo_entry(r: &RouterUtxo) -> UtxoEntry {
+    UtxoEntry::new(r.value, script_public_key_of(&router_at(&r.state)), 0, false, Some(r.cov))
+}
+
+pub fn router_output(s: &RouterState, value: u64, auth: u16, cov: Hash) -> TransactionOutput {
+    TransactionOutput::with_covenant(value, script_public_key_of(&router_at(s)), Some(CovenantBinding::new(auth, cov)))
+}
+
+pub async fn create_router(e: &mut Env, miner: [u8; 32]) -> RouterUtxo {
+    create_router_with_state(e, RouterState { miner, bucket_start: 0, cur: 0, prev: 0, collar_cov: [0; 32] }).await
+}
+
+pub async fn create_router_with_state(e: &mut Env, state: RouterState) -> RouterUtxo {
+    use kaspa_consensus_core::hashing::covenant_id::covenant_id;
+    let value = 1_000_000_000u64;
+    let mut out = TransactionOutput::new(value, script_public_key_of(&router_at(&state)));
+    let genesis_outpoint = e.funder;
+    let cov = covenant_id(genesis_outpoint, std::iter::once((0u32, &out)));
+    out.covenant = Some(CovenantBinding::new(0, cov));
+    let change = TransactionOutput::new(e.funder_value - value, anyone());
+    let tx = build(vec![(e.funder, vec![], 1)], vec![UtxoEntry::new(e.funder_value, anyone(), 0, false, None)], vec![out, change]);
+    e.mempool(&tx).expect("création du routeur");
+    e.mine(vec![tx.clone()]).await.unwrap();
+    e.funder = TransactionOutpoint::new(tx.id(), 1);
+    e.funder_value -= value;
+    RouterUtxo { cov, outpoint: TransactionOutpoint::new(tx.id(), 0), state, value, genesis: (genesis_outpoint, 0, value) }
+}
+
+pub async fn feed_router(e: &mut Env, r: &mut RouterUtxo, blocks: usize) {
+    let inbox = script_public_key_of(&inbox_at(r.cov.as_bytes()));
+    for _ in 0..blocks {
+        e.mine_paying(&inbox).await;
+    }
+    e.mine_paying(&anyone()).await;
+    e.mine_paying(&anyone()).await;
+    let cbs = e.coinbase_outputs_to(&inbox, &[]);
+    let sum: i64 = cbs.iter().map(|(_, en)| en.amount as i64).sum();
+    let daa = cbs.iter().map(|(_, en)| en.block_daa_score as i64).max().unwrap();
+    let next = router_collect_next(&r.state, sum, daa);
+    let args = vec![ArtifactValue::Int(1), ArtifactValue::Int(cbs.len() as i64), ArtifactValue::Int(0), ArtifactValue::Int(1)];
+    let mut inputs = vec![(r.outpoint, spk_with_redeem(&router_at(&r.state), "collect", &args), 100u16)];
+    let mut entries = vec![router_utxo_entry(r)];
+    for (o, en) in &cbs {
+        inputs.push((*o, spk_with_redeem(&inbox_at(r.cov.as_bytes()), "sweep", &[]), 10));
+        entries.push(en.clone());
+    }
+    let outputs = vec![router_output(&next, r.value, 0, r.cov), miner_output(sum as u64 - 100_000)];
+    let tx = build(inputs, entries, outputs);
+    e.mempool(&tx).expect("collecte");
+    e.mine(vec![tx.clone()]).await.unwrap();
+    r.outpoint = TransactionOutpoint::new(tx.id(), 0);
+    r.state = next;
+}
