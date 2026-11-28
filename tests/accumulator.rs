@@ -113,13 +113,14 @@ fn the_python_oracle_vector_is_read_identically_by_rust() {
     let v: serde_json::Value = serde_json::from_str(include_str!("../interfaces/qrm1_vector.json")).unwrap();
     let ts = v["timestamp"].as_i64().unwrap();
     let price = v["price_e8"].as_i64().unwrap();
-    assert_eq!(hex(&price_message(ts, price)), v["message"].as_str().unwrap());
-    assert_eq!(hex(&price_digest(ts, price)), v["digest"].as_str().unwrap());
+    let start = v["start"].as_i64().unwrap();
+    assert_eq!(hex(&price_message(ts, start, price)), v["message"].as_str().unwrap());
+    assert_eq!(hex(&price_digest(ts, start, price)), v["digest"].as_str().unwrap());
     let sig: Vec<u8> = (0..64).map(|i| u8::from_str_radix(&v["signature"].as_str().unwrap()[2 * i..2 * i + 2], 16).unwrap()).collect();
     let pk = oracle_secrets()[0].x_only_public_key().0;
     assert_eq!(hex(&pk.serialize()), v["pubkey"].as_str().unwrap());
     let sig = secp256k1::schnorr::Signature::from_slice(&sig).unwrap();
-    secp256k1::SECP256K1.verify_schnorr(&sig, &secp256k1::Message::from_digest(price_digest(ts, price)), &pk).expect("signature Python valide pour secp256k1");
+    secp256k1::SECP256K1.verify_schnorr(&sig, &secp256k1::Message::from_digest(price_digest(ts, start, price)), &pk).expect("signature Python valide pour secp256k1");
 }
 
 #[tokio::test]
@@ -287,4 +288,23 @@ async fn the_work_rate_checkpoints_follow_the_chain() {
     let w = e.witness(18);
     let t = e.tx_for(&w, Some(forged), e.value);
     refused(&mut e, t, "taux de travail falsifié dans l'état suivant").await;
+}
+
+#[tokio::test]
+async fn price_intervals_must_tile_without_gap_or_overlap() {
+    let mut e = env(14).await;
+    let w = e.witness(3);
+    e.accept(&w).await;
+    let w = e.witness(6);
+    e.accept(&w).await;
+    let end = e.state.last_price_end;
+    let next = e.witness(10);
+    let gap = PriceBatch { start: Some(end + 1), ..PriceBatch::honest(PRICE, next.ts as i64) };
+    { let t = e.tx_with_price(&next, None, e.value, &gap); refused(&mut e, t, "trou dans les intervalles de prix (le keeper saute une période)").await; }
+    let overlap = PriceBatch { start: Some(end - 1), ..PriceBatch::honest(PRICE, next.ts as i64) };
+    { let t = e.tx_with_price(&next, None, e.value, &overlap); refused(&mut e, t, "chevauchement des intervalles de prix (période comptée deux fois)").await; }
+    let wrong_sig = PriceBatch { signed_start: Some(end - 100), ..PriceBatch::honest(PRICE, next.ts as i64) };
+    { let t = e.tx_with_price(&next, None, e.value, &wrong_sig); refused(&mut e, t, "moyenne signée pour un autre intervalle").await; }
+    let ok = e.tx_with_price(&next, None, e.value, &PriceBatch::honest(PRICE, next.ts as i64));
+    assert!(e.mempool(&ok).is_ok(), "intervalle qui commence à la fin du précédent");
 }

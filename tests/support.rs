@@ -104,6 +104,7 @@ pub struct AccState {
     pub cp_work: i64,
     pub rate_cur: i64,
     pub rate_prev: i64,
+    pub last_price_end: i64,
 }
 
 pub const LO_BYTES: i64 = 0;
@@ -174,7 +175,7 @@ pub fn oracle_pubkey() -> ArtifactValue {
 
 pub fn state_args(s: &AccState) -> Vec<ArtifactValue> {
     let mut v: Vec<ArtifactValue> =
-        [s.ts, s.work, s.blue_score, s.sum_dt, s.sum_h_dt, s.last_h, s.sum_p_dt, s.sum_hp_dt, s.last_price, s.cp_ts, s.cp_work, s.rate_cur, s.rate_prev, net().lo_bytes, net().ms_per_unit, k100(), jump_window(), cp_period()]
+        [s.ts, s.work, s.blue_score, s.sum_dt, s.sum_h_dt, s.last_h, s.sum_p_dt, s.sum_hp_dt, s.last_price, s.cp_ts, s.cp_work, s.rate_cur, s.rate_prev, s.last_price_end, net().lo_bytes, net().ms_per_unit, k100(), jump_window(), cp_period()]
             .into_iter()
             .map(ArtifactValue::Int)
             .collect();
@@ -182,24 +183,24 @@ pub fn state_args(s: &AccState) -> Vec<ArtifactValue> {
     v
 }
 
-pub fn price_message(price_ts: i64, price: i64) -> Vec<u8> {
+pub fn price_message(price_ts: i64, start: i64, price: i64) -> Vec<u8> {
     use sha2::{Digest, Sha256};
     let mut m = b"QRM1\x01tn10".to_vec();
     m.extend((price_ts as u64).to_le_bytes());
     m.push(1);
     m.extend(Sha256::digest(b"quorum-feed:KAS$"));
-    m.extend([0u8; 8]);
+    m.extend((start as u64).to_le_bytes());
     m.extend((price as u64).to_le_bytes());
     m
 }
 
-pub fn price_digest(price_ts: i64, price: i64) -> [u8; 32] {
+pub fn price_digest(price_ts: i64, start: i64, price: i64) -> [u8; 32] {
     use sha2::{Digest, Sha256};
-    Sha256::digest(price_message(price_ts, price)).into()
+    Sha256::digest(price_message(price_ts, start, price)).into()
 }
 
-pub fn sign_price(signer: usize, price_ts: i64, price: i64) -> ArtifactValue {
-    let msg = secp256k1::Message::from_digest(price_digest(price_ts, price));
+pub fn sign_price(signer: usize, price_ts: i64, start: i64, price: i64) -> ArtifactValue {
+    let msg = secp256k1::Message::from_digest(price_digest(price_ts, start, price));
     ArtifactValue::Bytes(oracle_secrets()[signer].sign_schnorr(msg).as_ref().to_vec())
 }
 
@@ -211,11 +212,17 @@ pub struct PriceBatch {
     pub signed_price: i64,
     pub signed_ts: i64,
     pub signature: Option<Vec<u8>>,
+    pub start: Option<i64>,
+    pub signed_start: Option<i64>,
 }
 
 impl PriceBatch {
     pub fn honest(price: i64, price_ts: i64) -> Self {
-        Self { price, price_ts, signer: 0, signed_price: price, signed_ts: price_ts, signature: None }
+        Self { price, price_ts, signer: 0, signed_price: price, signed_ts: price_ts, signature: None, start: None, signed_start: None }
+    }
+
+    pub fn start_after(&self, prev: &AccState) -> i64 {
+        self.start.unwrap_or(if prev.last_price_end > 0 { prev.last_price_end } else { self.price_ts - 1 })
     }
 }
 
@@ -223,7 +230,7 @@ pub fn acc_at(s: &AccState) -> SilAbiArtifact {
     compile(ACCUMULATOR_SOURCE, &state_args(s))
 }
 
-pub fn refresh_args(w: &Witness, p: &PriceBatch) -> Vec<ArtifactValue> {
+pub fn refresh_args(w: &Witness, p: &PriceBatch, start: i64) -> Vec<ArtifactValue> {
     vec![
         ArtifactValue::Bytes(w.block_hash.as_bytes().to_vec()),
         ArtifactValue::Bytes(w.parent_commit.as_bytes().to_vec()),
@@ -239,7 +246,8 @@ pub fn refresh_args(w: &Witness, p: &PriceBatch) -> Vec<ArtifactValue> {
         ArtifactValue::Int(w.depth as i64),
         ArtifactValue::Int(p.price),
         ArtifactValue::Int(p.price_ts),
-        p.signature.clone().map(ArtifactValue::Bytes).unwrap_or_else(|| sign_price(p.signer, p.signed_ts, p.signed_price)),
+        ArtifactValue::Int(start),
+        p.signature.clone().map(ArtifactValue::Bytes).unwrap_or_else(|| sign_price(p.signer, p.signed_ts, p.signed_start.unwrap_or(start), p.signed_price)),
     ]
 }
 
@@ -248,7 +256,7 @@ pub fn push_data(data: &[u8]) -> Vec<u8> {
 }
 
 pub fn expected_next(prev: &AccState, w: &Witness, subsidy: i64, work: i64, price: i64) -> AccState {
-    let mut next = AccState { ts: w.ts as i64, work, blue_score: w.blue_score as i64, last_price: price, ..*prev };
+    let mut next = AccState { ts: w.ts as i64, work, blue_score: w.blue_score as i64, last_price: price, last_price_end: w.ts as i64 / net().ms_per_unit, ..*prev };
     if prev.ts == 0 {
         next.cp_ts = w.ts as i64;
         next.cp_work = work;
@@ -345,7 +353,7 @@ pub fn refresh_tx_full(
 
 pub fn refresh_sigscript(prev: &AccState, w: &Witness, p: &PriceBatch) -> Vec<u8> {
     let acc_in = acc_at(prev);
-    let mut sig = sigscript(&acc_in, "refresh", &refresh_args(w, p));
+    let mut sig = sigscript(&acc_in, "refresh", &refresh_args(w, p, p.start_after(prev)));
     sig.extend(push_data(&bytecode(&acc_in)));
     sig
 }
@@ -354,7 +362,7 @@ use kaspa_consensus_core::blockstatus::BlockStatus;
 use kaspa_consensus_core::tx::TransactionId;
 use quorum_tx::witness;
 
-pub const START: AccState = AccState { ts: 0, work: 0, blue_score: 0, sum_dt: 0, sum_h_dt: 0, last_h: 0, sum_p_dt: 0, sum_hp_dt: 0, last_price: 0, cp_ts: 0, cp_work: 0, rate_cur: 0, rate_prev: 0 };
+pub const START: AccState = AccState { ts: 0, work: 0, blue_score: 0, sum_dt: 0, sum_h_dt: 0, last_h: 0, sum_p_dt: 0, sum_hp_dt: 0, last_price: 0, cp_ts: 0, cp_work: 0, rate_cur: 0, rate_prev: 0, last_price_end: 0 };
 pub const PRICE: i64 = 2_586_000;
 
 pub struct Env {

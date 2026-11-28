@@ -108,5 +108,44 @@ def consensus_price(venues: dict[str, float]) -> float:
     return med
 
 
-def price_message(usd: float, timestamp: int | None = None, lane: bytes = LANE_TN10) -> bytes:
-    return message(lane, timestamp or int(time.time()), [record(FEED_PRICE, 0, price_value(usd))])
+def price_message(usd: float, timestamp: int | None = None, lane: bytes = LANE_TN10, start: int = 0) -> bytes:
+    return message(lane, timestamp or int(time.time()), [record(FEED_PRICE, start, price_value(usd))])
+
+
+def twap(candles: list[tuple[int, float]], start: int, end: int, candle_seconds: int = 60) -> float | None:
+    weighted, total = 0.0, 0
+    for t, close in candles:
+        overlap = min(end, t + candle_seconds) - max(start, t)
+        if overlap > 0:
+            weighted += close * overlap
+            total += overlap
+    return weighted / total if total else None
+
+
+def fetch_candles(start: int, end: int, get=requests.get) -> dict[str, list[tuple[int, float]]]:
+    lo = start - start % 60
+    out = {}
+    try:
+        r = get("https://api.gateio.ws/api/v4/spot/candlesticks", params={"currency_pair": "KAS_USDT", "interval": "1m", "from": lo, "to": end}, timeout=10)
+        r.raise_for_status()
+        out["gate"] = [(int(c[0]), float(c[2])) for c in r.json()]
+    except Exception:
+        pass
+    try:
+        r = get("https://api.kucoin.com/api/v1/market/candles", params={"type": "1min", "symbol": "KAS-USDT", "startAt": lo, "endAt": end}, timeout=10)
+        r.raise_for_status()
+        out["kucoin"] = [(int(c[0]), float(c[2])) for c in r.json()["data"]]
+    except Exception:
+        pass
+    try:
+        r = get("https://api.bybit.com/v5/market/kline", params={"category": "spot", "symbol": "KASUSDT", "interval": "1", "start": lo * 1000, "end": end * 1000}, timeout=10)
+        r.raise_for_status()
+        out["bybit"] = [(int(c[0]) // 1000, float(c[4])) for c in r.json()["result"]["list"]]
+    except Exception:
+        pass
+    return out
+
+
+def consensus_twap(candles_by_venue: dict[str, list[tuple[int, float]]], start: int, end: int) -> float:
+    values = {v: p for v, c in candles_by_venue.items() if (p := twap(c, start, end)) is not None}
+    return consensus_price(values)

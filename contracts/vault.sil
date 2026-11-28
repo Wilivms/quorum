@@ -62,6 +62,7 @@ contract Vault(
         int cpWork;
         int rateCur;
         int ratePrev;
+        int lastPriceEnd;
     }
 
     struct CollarState {

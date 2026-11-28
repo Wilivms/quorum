@@ -62,6 +62,7 @@ pub fn configure() -> Keys {
 pub struct Batch {
     pub price_e8: i64,
     pub timestamp: i64,
+    pub start: i64,
     pub signature: String,
 }
 
@@ -142,7 +143,7 @@ pub async fn acc_deploy(tn: &Tn10, keys: &Keys) {
 pub async fn acc_refresh(tn: &Tn10, keys: &Keys, behind: u64) {
     let mut d = dep::load();
     let acc_u = d.acc.clone().expect("accumulateur absent");
-    let prev = dep::acc_from(&d.acc_state.unwrap());
+    let prev = dep::acc_from(d.acc_state.as_ref().unwrap());
     let batch = load_batch();
     let x = chain::pick_chain_block(tn, behind).await.unwrap();
     let cb = chain::chain_block(tn, x).await.unwrap();
@@ -154,8 +155,9 @@ pub async fn acc_refresh(tn: &Tn10, keys: &Keys, behind: u64) {
     for b in &w.work_hi {
         work = work * 256 + *b as i64;
     }
-    let next = q::expected_next(&prev, &w, subsidy, work, batch.price_e8);
-    let pb = q::PriceBatch { signature: Some(hex::decode(&batch.signature).unwrap()), ..q::PriceBatch::honest(batch.price_e8, batch.timestamp) };
+    let mut next = q::expected_next(&prev, &w, subsidy, work, batch.price_e8);
+    next.last_price_end = batch.timestamp;
+    let pb = q::PriceBatch { signature: Some(hex::decode(&batch.signature).unwrap()), start: Some(batch.start), ..q::PriceBatch::honest(batch.price_e8, batch.timestamp) };
     let p = payer(tn, keys.keeper).await;
     let entries = vec![q::acc_entry(&prev, acc_u.value), p.entry.clone()];
     let tx = q::build(
@@ -240,7 +242,7 @@ pub async fn vault_deploy(tn: &Tn10, keys: &Keys, senior: u64, junior: u64) {
 pub async fn write_unproven(tn: &Tn10, keys: &Keys, notional: i64, floor_bps: Option<i64>) -> Result<String, String> {
     let mut d = dep::load();
     let acc_u = d.acc.clone().unwrap();
-    let acc = dep::acc_from(&d.acc_state.unwrap());
+    let acc = dep::acc_from(d.acc_state.as_ref().unwrap());
     let v = d.vault.clone().unwrap();
     let vs = dep::vault_from(d.vault_state.as_ref().unwrap());
     let revenue = notional * acc.last_h;
@@ -302,7 +304,7 @@ pub async fn write_unproven(tn: &Tn10, keys: &Keys, notional: i64, floor_bps: Op
 pub async fn margin_call_attempt(tn: &Tn10, keys: &Keys, side: i64) -> String {
     let d = dep::load();
     let acc_u = d.acc.clone().unwrap();
-    let acc = dep::acc_from(&d.acc_state.unwrap());
+    let acc = dep::acc_from(d.acc_state.as_ref().unwrap());
     let c = d.collar.clone().unwrap();
     let terms = dep::terms_from(&d.collar_terms.unwrap());
     let (_, _, elapsed) = q::avg(&acc, &terms);
@@ -332,7 +334,7 @@ pub async fn margin_call_attempt(tn: &Tn10, keys: &Keys, side: i64) -> String {
 pub async fn settle(tn: &Tn10, keys: &Keys) {
     let mut d = dep::load();
     let acc_u = d.acc.clone().unwrap();
-    let acc = dep::acc_from(&d.acc_state.unwrap());
+    let acc = dep::acc_from(d.acc_state.as_ref().unwrap());
     let v = d.vault.clone().unwrap();
     let vs = dep::vault_from(d.vault_state.as_ref().unwrap());
     let c = d.collar.clone().unwrap();

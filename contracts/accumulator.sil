@@ -1,6 +1,6 @@
 pragma silverscript ^0.1.0;
 
-contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt, int initSumHDt, int initLastH, int initSumPDt, int initSumHpDt, int initLastPrice, int initCpTs, int initCpWork, int initRateCur, int initRatePrev, int loBytes, int msPerUnit, int k100, int jumpWindow, int cpPeriod, pubkey oracle) {
+contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt, int initSumHDt, int initLastH, int initSumPDt, int initSumHpDt, int initLastPrice, int initCpTs, int initCpWork, int initRateCur, int initRatePrev, int initLastPriceEnd, int loBytes, int msPerUnit, int k100, int jumpWindow, int cpPeriod, pubkey oracle) {
     int lastTs = initTs;
     int lastWork = initWork;
     int lastBlueScore = initBlueScore;
@@ -14,11 +14,12 @@ contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt,
     int cpWork = initCpWork;
     int rateCur = initRateCur;
     int ratePrev = initRatePrev;
+    int lastPriceEnd = initLastPriceEnd;
 
     int constant MAX_DEPTH = 6;
     int constant MAX_HI = 8;
     int constant MAX_JUMP_PCT = 20;
-    int constant MAX_PRICE_AGE = 3600;
+    int constant MAX_PRICE_AGE = 600;
 
     entry refresh(
         byte[32] blockHash,
@@ -35,6 +36,7 @@ contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt,
         int depth,
         int price,
         int priceTs,
+        int priceStart,
         datasig priceSig
     ) {
         byte[32] commit = OpChainblockSeqCommit(blockHash);
@@ -80,8 +82,12 @@ contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt,
         int age = ts / msPerUnit - priceTs;
         require(age <= MAX_PRICE_AGE);
         require(age >= 0 - MAX_PRICE_AGE);
+        require(priceStart < priceTs);
+        if (lastPriceEnd > 0) {
+            require(priceStart == lastPriceEnd);
+        }
         byte[32] feed = byte[32](0x07e5b7936109b8666881935414cc23c5c3329b56999bae1af605f64f38ca89f7);
-        byte[] priceMsg = byte[](0x51524d3101746e3130) + OpNum2Bin(priceTs, 8) + byte[](0x01) + byte[](feed) + byte[](0x0000000000000000) + OpNum2Bin(price, 8);
+        byte[] priceMsg = byte[](0x51524d3101746e3130) + OpNum2Bin(priceTs, 8) + byte[](0x01) + byte[](feed) + OpNum2Bin(priceStart, 8) + OpNum2Bin(price, 8);
         byte[32] priceDigest = sha256(priceMsg);
         require(checkMsgSig(priceSig, priceDigest, oracle));
         if (lastPrice > 0) {
@@ -146,7 +152,8 @@ contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt,
             cpTs: newCpTs,
             cpWork: newCpWork,
             rateCur: newRateCur,
-            ratePrev: newRatePrev
+            ratePrev: newRatePrev,
+            lastPriceEnd: priceTs
         });
     }
 
@@ -167,7 +174,8 @@ contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt,
             cpTs: cpTs,
             cpWork: cpWork,
             rateCur: rateCur,
-            ratePrev: ratePrev
+            ratePrev: ratePrev,
+            lastPriceEnd: lastPriceEnd
         });
     }
 }

@@ -14,7 +14,7 @@ pub struct Utxo {
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 pub struct Deployment {
     pub acc: Option<Utxo>,
-    pub acc_state: Option<[i64; 13]>,
+    pub acc_state: Option<Vec<i64>>,
     pub vault: Option<Utxo>,
     pub vault_state: Option<(i64, i64, i64, i64, i64, String, String, i64)>,
     pub sen_reserve: Option<(Utxo, i64)>,
@@ -32,11 +32,11 @@ pub fn save(d: &Deployment) {
     std::fs::write(PATH, serde_json::to_string_pretty(d).unwrap()).unwrap();
 }
 
-pub fn acc_to(s: &AccState) -> [i64; 13] {
-    [s.ts, s.work, s.blue_score, s.sum_dt, s.sum_h_dt, s.last_h, s.sum_p_dt, s.sum_hp_dt, s.last_price, s.cp_ts, s.cp_work, s.rate_cur, s.rate_prev]
+pub fn acc_to(s: &AccState) -> Vec<i64> {
+    vec![s.ts, s.work, s.blue_score, s.sum_dt, s.sum_h_dt, s.last_h, s.sum_p_dt, s.sum_hp_dt, s.last_price, s.cp_ts, s.cp_work, s.rate_cur, s.rate_prev, s.last_price_end]
 }
 
-pub fn acc_from(a: &[i64; 13]) -> AccState {
+pub fn acc_from(a: &[i64]) -> AccState {
     AccState {
         ts: a[0],
         work: a[1],
@@ -51,6 +51,7 @@ pub fn acc_from(a: &[i64; 13]) -> AccState {
         cp_work: a[10],
         rate_cur: a[11],
         rate_prev: a[12],
+        last_price_end: a.get(13).copied().unwrap_or(0),
     }
 }
 

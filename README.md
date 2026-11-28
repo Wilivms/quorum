@@ -6,7 +6,7 @@ The part built and tested today is the trust-minimised core: a covenant accumula
 ## Built today / Next
 
 **Built today, tested in real consensus (TestConsensus, 44 Rust tests, 2 189 hostile mutants refused) and live on TN10:**
-- Accumulator covenant: hashrate and subsidy read from the KIP-21 sequencing commitment, signed price, circuit breaker, work-rate checkpoints.
+- Accumulator covenant: hashrate and subsidy read from the KIP-21 sequencing commitment, circuit breaker, work-rate checkpoints. The price is a signed time-weighted average (TWAP) over exactly the interval since the previous refresh, so the keeper's choice of moments no longer moves the average (a strategy that tilted the old rule by −2.1 % now moves it by 0).
 - Collar covenant: put and call on the accumulator, each contract averaging over its own period, margin call on the running average, settlement without the loser's signature.
 - Vault in two tranches (junior absorbs losses first; exposure ≤ 25 %; junior ≥ 25 %), qSEN/qJUN shares with the KCC-20 state layout, pause on a hashrate jump, size capped by proven production.
 - Coinbase router: production proven with `OpTxInputIsCoinbase`, 20 % of coinbases routed to the call collateral, router lineage checked by the vault.
@@ -37,7 +37,7 @@ On each refresh the contract:
 2. rebuilds that commitment from a witness: the miner-payload leaf of the block's **selected parent** (leaf 0 of the mergeset, enforced by the Merkle path), its `blue_work` and coinbase payload, the mergeset context (selected parent timestamp, DAA score, blue score), the activity root and the parent commitment, all with keyed BLAKE3 as in KIP-21. Using the selected parent pairs its `blue_work` with its own timestamp;
 3. reads the subsidy from the coinbase payload and the cumulative work from `blue_work`, without its `loBytes` low bytes;
 4. computes `H = (subsidy × k100 / 100) × Δt / Δwork` (KAS earned per hashrate unit and day), and accumulates `Σ H·Δt`, `Σ price·Δt`, `Σ price·H·Δt` in its own state, so a missed refresh loses detail but not the average;
-5. verifies a signed price (QRM1 envelope, one signer behind a `PriceFeed` interface) and a circuit breaker: at most 20 % per `jumpWindow` (one hour on TN10), so a lasting move goes through after enough time instead of locking the accumulator;
+5. verifies a signed price (QRM1 envelope, one signer behind a `PriceFeed` interface). The signed value is the TWAP over `[priceStart, priceTs]`, and `priceStart` must equal the end of the previous interval, so intervals tile time without gap or overlap and Σ TWAP·dt is the integral of the price whatever moments the keeper picks. Then it applies a circuit breaker: at most 20 % per `jumpWindow` (one hour on TN10), so a lasting move goes through after enough time instead of locking the accumulator;
 6. requires exactly one continuation output, at index 0, bound to the same covenant and carrying the next state, with at least the input value: the covenant never pays fees (the keeper pays them from its own input).
 
 The witness builder (`crates/quorum-tx/src/witness.rs`) recomputes the exact consensus commitment. On TestConsensus it matches the block headers, and on TN10 it matched the real commitments, including blocks with a 4-block mergeset (Merkle path of depth 2).
@@ -170,7 +170,7 @@ The contract is parameterised at construction (`loBytes`, `msPerUnit`, `k100`, `
 - The risk model and the backtests exist as design notes and as the price agent above.
 - Data: one ASIC wave in the history; the 5 % cost of hashrate rental used in the manipulation analysis is an assumption.
 - The AI never holds a key and never spends. Nothing in this repository gives an agent signing authority.
-- The time-weighted price sums use the price signed at each refresh for the whole interval since the previous one, so a keeper that only refreshes at chosen moments can tilt the average. Anyone can refresh, and frequent refreshes bound the effect; it is not tested yet.
+- Keeper timing: fixed by signed TWAP intervals that must tile (`tests/accumulator.rs` refuses a gap, an overlap and a TWAP signed for another interval; `agents/test_keeper_timing.py` shows a keeper picking low moments tilted the old rule by −2.1 % and moves the new one by 0). What remains is the offset between price time and chain time, bounded by the 600-second price-age window.
 - The hashrate is estimated from `blue_work`, which counts blue blocks only; red blocks' work is left out.
 
 ## A risk specific to Quorum

@@ -49,6 +49,7 @@ contract Collar(
         int cpWork;
         int rateCur;
         int ratePrev;
+        int lastPriceEnd;
     }
 
     function readAcc(int accIdx) : (int, int, int, int, int) {
