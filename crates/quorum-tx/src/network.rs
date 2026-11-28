@@ -1,7 +1,7 @@
 use kaspa_addresses::{Address, Prefix};
 
 pub const TN10_NETWORK_ID: &str = "testnet-10";
-pub const EXPLORER_TX: &str = "https://explorer-tn10.kaspa.org/txs/";
+pub const EXPLORER_TX: &str = "https://tn10.kaspa.stream/transactions/";
 
 pub fn require_testnet_address(address: &Address) -> Result<(), String> {
     if address.prefix == Prefix::Testnet {

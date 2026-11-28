@@ -3,280 +3,280 @@
     "txid": "7a9bab2a4c3e8be907da715c8019aaa7c9cbc0714aa9b5e3f211dd4f623f3255",
     "purpose": "financement ANCHOR + payload « QRM1 G1 anchor 2026-11-28 »",
     "amount_sompi": 10000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/7a9bab2a4c3e8be907da715c8019aaa7c9cbc0714aa9b5e3f211dd4f623f3255"
+    "explorer": "https://tn10.kaspa.stream/transactions/7a9bab2a4c3e8be907da715c8019aaa7c9cbc0714aa9b5e3f211dd4f623f3255"
   },
   {
     "txid": "82b50426091e067ade233fab115e6df8f25369f6586083f0b9d5fdfaa358610a",
     "purpose": "création du covenant accumulateur (genèse, 10 KAS)",
     "amount_sompi": 1000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/82b50426091e067ade233fab115e6df8f25369f6586083f0b9d5fdfaa358610a"
+    "explorer": "https://tn10.kaspa.stream/transactions/82b50426091e067ade233fab115e6df8f25369f6586083f0b9d5fdfaa358610a"
   },
   {
     "txid": "c4771c358ec733b603f8ba6047138a8e4d240ad533f076e8db5140e97fe07869",
     "purpose": "création du covenant accumulateur (genèse, 10 KAS)",
     "amount_sompi": 1000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/c4771c358ec733b603f8ba6047138a8e4d240ad533f076e8db5140e97fe07869"
+    "explorer": "https://tn10.kaspa.stream/transactions/c4771c358ec733b603f8ba6047138a8e4d240ad533f076e8db5140e97fe07869"
   },
   {
     "txid": "bebd1b48367c8fe2a102d1a6224fb7f104ec403811e0ef9f4dd1f77a93b5bc7f",
     "purpose": "création du covenant accumulateur (genèse, 10 KAS)",
     "amount_sompi": 1000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/bebd1b48367c8fe2a102d1a6224fb7f104ec403811e0ef9f4dd1f77a93b5bc7f"
+    "explorer": "https://tn10.kaspa.stream/transactions/bebd1b48367c8fe2a102d1a6224fb7f104ec403811e0ef9f4dd1f77a93b5bc7f"
   },
   {
     "txid": "4d977078cb294c54e6594ecf4b282f00d3d141bd11da6b9e85837793b2b7cf34",
     "purpose": "relevé de l'accumulateur au bloc 8b49b72659ee673de09d123bc06913e5ef4051fd88777413a0e7b2a647c54369 (blue_score 623704575)",
     "amount_sompi": 990000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/4d977078cb294c54e6594ecf4b282f00d3d141bd11da6b9e85837793b2b7cf34"
+    "explorer": "https://tn10.kaspa.stream/transactions/4d977078cb294c54e6594ecf4b282f00d3d141bd11da6b9e85837793b2b7cf34"
   },
   {
     "txid": "1d454d0c6f40f3f228ceef848a81bbc58c4e5f476f139bc9aada10212f332a78",
     "purpose": "création du covenant accumulateur (genèse, 10 KAS)",
     "amount_sompi": 1000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/1d454d0c6f40f3f228ceef848a81bbc58c4e5f476f139bc9aada10212f332a78"
+    "explorer": "https://tn10.kaspa.stream/transactions/1d454d0c6f40f3f228ceef848a81bbc58c4e5f476f139bc9aada10212f332a78"
   },
   {
     "txid": "2cafc798c8441c773db5601c09b4d60a4957b0f52048caa37a855eb4c8439052",
     "purpose": "relevé de l'accumulateur au bloc 8dcb01021b98f7ef474df07ad82c3ec100771ecac61b2ead5c2da1066cd9cbb3 (blue_score 623706141)",
     "amount_sompi": 990000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/2cafc798c8441c773db5601c09b4d60a4957b0f52048caa37a855eb4c8439052"
+    "explorer": "https://tn10.kaspa.stream/transactions/2cafc798c8441c773db5601c09b4d60a4957b0f52048caa37a855eb4c8439052"
   },
   {
     "txid": "d38e730e4f0961fed20f9317d0913dd60c1214ceb89b8e8fc664ffc009539d02",
     "purpose": "création du covenant accumulateur (genèse, 10 KAS)",
     "amount_sompi": 1000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/d38e730e4f0961fed20f9317d0913dd60c1214ceb89b8e8fc664ffc009539d02"
+    "explorer": "https://tn10.kaspa.stream/transactions/d38e730e4f0961fed20f9317d0913dd60c1214ceb89b8e8fc664ffc009539d02"
   },
   {
     "txid": "3b00589659cff04360fbceb0a2be36b1bfb3bfe75d2162d26fc568600fba5af1",
     "purpose": "relevé de l'accumulateur au bloc 166f58e14c23823fc7adff7be9821178bb7cd76c74f565e66b1941d1580d9b61 (blue_score 623707215)",
     "amount_sompi": 990000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/3b00589659cff04360fbceb0a2be36b1bfb3bfe75d2162d26fc568600fba5af1"
+    "explorer": "https://tn10.kaspa.stream/transactions/3b00589659cff04360fbceb0a2be36b1bfb3bfe75d2162d26fc568600fba5af1"
   },
   {
     "txid": "026a9ec2a76e294a98c7c1efca44e00c4b3111a51e48628166d2b774f3121e71",
     "purpose": "relevé de l'accumulateur au bloc cce354dba91f11147518174d774a1edc387cd53eaed70e76f26abae66576a626 (blue_score 623708165)",
     "amount_sompi": 980000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/026a9ec2a76e294a98c7c1efca44e00c4b3111a51e48628166d2b774f3121e71"
+    "explorer": "https://tn10.kaspa.stream/transactions/026a9ec2a76e294a98c7c1efca44e00c4b3111a51e48628166d2b774f3121e71"
   },
   {
     "txid": "481c00118bb1602c06b310b8ff7e615d8260f1303f7334edd654dfe36785e111",
     "purpose": "financement de KEEPER_KEY",
     "amount_sompi": 5000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/481c00118bb1602c06b310b8ff7e615d8260f1303f7334edd654dfe36785e111"
+    "explorer": "https://tn10.kaspa.stream/transactions/481c00118bb1602c06b310b8ff7e615d8260f1303f7334edd654dfe36785e111"
   },
   {
     "txid": "ea0cb388f1f0fd7b5c304d87ee346e30282f67e423a2287136a10a45f8914c33",
     "purpose": "création du covenant accumulateur (genèse, 10 KAS)",
     "amount_sompi": 1000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/ea0cb388f1f0fd7b5c304d87ee346e30282f67e423a2287136a10a45f8914c33",
+    "explorer": "https://tn10.kaspa.stream/transactions/ea0cb388f1f0fd7b5c304d87ee346e30282f67e423a2287136a10a45f8914c33",
     "note": "remplacé par l'accumulateur 85cd68e7 (ajout de observe et des points de contrôle du taux de travail, pour le collar et le coffre)"
   },
   {
     "txid": "e94d4ead17623485ee580fc458380858b8e1190c5f38a098a146ac76b37719ce",
     "purpose": "relevé de l'accumulateur au bloc 25215c05a8f292eda918a3dcbd243a3055e6f4ff89f237e87768e5c33d498c4c (blue_score 623721086), frais payés par KEEPER",
     "amount_sompi": 1000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/e94d4ead17623485ee580fc458380858b8e1190c5f38a098a146ac76b37719ce",
+    "explorer": "https://tn10.kaspa.stream/transactions/e94d4ead17623485ee580fc458380858b8e1190c5f38a098a146ac76b37719ce",
     "note": "remplacé par l'accumulateur 85cd68e7 (ajout de observe et des points de contrôle du taux de travail, pour le collar et le coffre)"
   },
   {
     "txid": "ca8e9e12757ec79df161070f19b7d2d57a81923db288961d63619bff1b8e7c68",
     "purpose": "relevé de l'accumulateur au bloc 52c28a695df5c0bdb4dac3e234e27e2ec83203b1bc81236def6c3f3975f0788a (blue_score 623721573), frais payés par KEEPER",
     "amount_sompi": 1000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/ca8e9e12757ec79df161070f19b7d2d57a81923db288961d63619bff1b8e7c68",
+    "explorer": "https://tn10.kaspa.stream/transactions/ca8e9e12757ec79df161070f19b7d2d57a81923db288961d63619bff1b8e7c68",
     "note": "remplacé par l'accumulateur 85cd68e7 (ajout de observe et des points de contrôle du taux de travail, pour le collar et le coffre)"
   },
   {
     "txid": "e25e884dbebef4321d3b0d181b7f115f977f95f3776ee076cf1e999b566bb01a",
     "purpose": "financement de MINER_KEY",
     "amount_sompi": 10000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/e25e884dbebef4321d3b0d181b7f115f977f95f3776ee076cf1e999b566bb01a"
+    "explorer": "https://tn10.kaspa.stream/transactions/e25e884dbebef4321d3b0d181b7f115f977f95f3776ee076cf1e999b566bb01a"
   },
   {
     "txid": "85cd68e7c84035c39a3940344fc8817fad0d919fa0d73592f21992f94be0b9a9",
     "purpose": "création de l'accumulateur révisé (genèse, 10 KAS)",
     "amount_sompi": 1000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/85cd68e7c84035c39a3940344fc8817fad0d919fa0d73592f21992f94be0b9a9",
+    "explorer": "https://tn10.kaspa.stream/transactions/85cd68e7c84035c39a3940344fc8817fad0d919fa0d73592f21992f94be0b9a9",
     "note": "accumulateur actuel (révisé : observe, points de contrôle du taux de travail)"
   },
   {
     "txid": "1dac048d18b05809cc7d2d5933a163373b45a78543f47dbe29984e6ae14c4786",
     "purpose": "relevé de l'accumulateur révisé au bloc d07603b3c65e430a7d1a78b610d6494c69c24edd6ebf653bb49d6f6b632b12ef (blue_score 623741266)",
     "amount_sompi": 1000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/1dac048d18b05809cc7d2d5933a163373b45a78543f47dbe29984e6ae14c4786"
+    "explorer": "https://tn10.kaspa.stream/transactions/1dac048d18b05809cc7d2d5933a163373b45a78543f47dbe29984e6ae14c4786"
   },
   {
     "txid": "5b7238c1aa5de5e36d95a249af08cfb98156a87a420fa3f651d51467b9e0e9dd",
     "purpose": "création du coffre (genèse ; principal senior et junior du protocole)",
     "amount_sompi": 22000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/5b7238c1aa5de5e36d95a249af08cfb98156a87a420fa3f651d51467b9e0e9dd"
+    "explorer": "https://tn10.kaspa.stream/transactions/5b7238c1aa5de5e36d95a249af08cfb98156a87a420fa3f651d51467b9e0e9dd"
   },
   {
     "txid": "1bce8a38feabf4f5c5a52a6db48b4780ea4e8f67f6fef48982fed30c5572a5f0",
     "purpose": "création de la réserve qSEN (KCC-20, propriétaire : le coffre)",
     "amount_sompi": 1000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/1bce8a38feabf4f5c5a52a6db48b4780ea4e8f67f6fef48982fed30c5572a5f0"
+    "explorer": "https://tn10.kaspa.stream/transactions/1bce8a38feabf4f5c5a52a6db48b4780ea4e8f67f6fef48982fed30c5572a5f0"
   },
   {
     "txid": "d7e4e8691affabf668731d191e9f479cf4eca17931eab995b101604af78934dc",
     "purpose": "création de la réserve qJUN (KCC-20, propriétaire : le coffre)",
     "amount_sompi": 1000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/d7e4e8691affabf668731d191e9f479cf4eca17931eab995b101604af78934dc"
+    "explorer": "https://tn10.kaspa.stream/transactions/d7e4e8691affabf668731d191e9f479cf4eca17931eab995b101604af78934dc"
   },
   {
     "txid": "e0cd456e1ea84499b908a0aa0862f104e04a6898f3efb67f817f09fc54ab785e",
     "purpose": "initialisation du coffre : il apprend ses jetons qSEN et qJUN (signature du déployeur)",
     "amount_sompi": 22000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/e0cd456e1ea84499b908a0aa0862f104e04a6898f3efb67f817f09fc54ab785e"
+    "explorer": "https://tn10.kaspa.stream/transactions/e0cd456e1ea84499b908a0aa0862f104e04a6898f3efb67f817f09fc54ab785e"
   },
   {
     "txid": "c3b6a2fd5077fb52f7d5c7509ed17f414e961bfa1c6b38d429c0ea018ed9b651",
     "purpose": "relevé de l'accumulateur révisé au bloc 5d1b67f6456e5611941bd3e64fb0c9d16e5c462e85414395dbcdbf890711276c (blue_score 623741537)",
     "amount_sompi": 1000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/c3b6a2fd5077fb52f7d5c7509ed17f414e961bfa1c6b38d429c0ea018ed9b651"
+    "explorer": "https://tn10.kaspa.stream/transactions/c3b6a2fd5077fb52f7d5c7509ed17f414e961bfa1c6b38d429c0ea018ed9b651"
   },
   {
     "txid": "e7117aacc127a13941919a04e3de7ae22484d4952d8219d60867f991d9c547fc",
     "purpose": "écriture d'un collar par le coffre (mineur sans preuve, 1 unités-jours, put 50.51589951 KAS, call 33.67726634 KAS)",
     "amount_sompi": 8419316585,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/e7117aacc127a13941919a04e3de7ae22484d4952d8219d60867f991d9c547fc"
+    "explorer": "https://tn10.kaspa.stream/transactions/e7117aacc127a13941919a04e3de7ae22484d4952d8219d60867f991d9c547fc"
   },
   {
     "txid": "a09cf628271749939f5cf2c1001e750d9074d182ebc20766ced7fde98cecd1e8",
     "purpose": "relevé de l'accumulateur révisé au bloc 052a4db7487d65e441136ee0b87f43cbe80138923a73b4bd406b28fd377c485e (blue_score 623742652)",
     "amount_sompi": 1000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/a09cf628271749939f5cf2c1001e750d9074d182ebc20766ced7fde98cecd1e8"
+    "explorer": "https://tn10.kaspa.stream/transactions/a09cf628271749939f5cf2c1001e750d9074d182ebc20766ced7fde98cecd1e8"
   },
   {
     "txid": "05208ab0ff9beab8bbcf7634c7e159a91f0d8429362a1e21b529076fb0287a9c",
     "purpose": "relevé de l'accumulateur révisé au bloc 4216212ae749bff780d8032c52954ec73ad73810aad96b1e82751c016032c2b7 (blue_score 623743806)",
     "amount_sompi": 1000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/05208ab0ff9beab8bbcf7634c7e159a91f0d8429362a1e21b529076fb0287a9c"
+    "explorer": "https://tn10.kaspa.stream/transactions/05208ab0ff9beab8bbcf7634c7e159a91f0d8429362a1e21b529076fb0287a9c"
   },
   {
     "txid": "2432f42c240829c014ed9d832073cb3d8f1401942a2dad79463c6cc57c6f666a",
     "purpose": "relevé de l'accumulateur révisé au bloc 338f87888099a8039d2b9948fbdc40146f509ae7868d10f60e3e7d7fa9c70ac9 (blue_score 623744410)",
     "amount_sompi": 1000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/2432f42c240829c014ed9d832073cb3d8f1401942a2dad79463c6cc57c6f666a"
+    "explorer": "https://tn10.kaspa.stream/transactions/2432f42c240829c014ed9d832073cb3d8f1401942a2dad79463c6cc57c6f666a"
   },
   {
     "txid": "2d181d5520baeb7bc8f2abc03d2c08c0b336e9a835b32d1df889cbdf92a7b7bd",
     "purpose": "relevé de l'accumulateur révisé au bloc bdf80a71e19cc5457ab2ebdd474a4c166e6b5f5f68b4f03be187ffba185abac1 (blue_score 623745058)",
     "amount_sompi": 1000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/2d181d5520baeb7bc8f2abc03d2c08c0b336e9a835b32d1df889cbdf92a7b7bd"
+    "explorer": "https://tn10.kaspa.stream/transactions/2d181d5520baeb7bc8f2abc03d2c08c0b336e9a835b32d1df889cbdf92a7b7bd"
   },
   {
     "txid": "559253b17691b5c95fd8787d1b17270272ed2f2b396d2f5c0febd209b221abda",
     "purpose": "relevé de l'accumulateur révisé au bloc f316ea28bc75616f0ceee53302757536f47242e4a046c47fe9ffacaef5a54f62 (blue_score 623745825)",
     "amount_sompi": 1000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/559253b17691b5c95fd8787d1b17270272ed2f2b396d2f5c0febd209b221abda"
+    "explorer": "https://tn10.kaspa.stream/transactions/559253b17691b5c95fd8787d1b17270272ed2f2b396d2f5c0febd209b221abda"
   },
   {
     "txid": "5442c9e6322de6a7e9ae3ac5ac677b38e9d9745916b9255f8d790653a6fc13c9",
     "purpose": "règlement du collar sans signature du perdant (période 413 s, hashprice moyen 218402272, prix moyen 2591767 ; mineur 33.67726634 KAS, coffre 50.51589951 KAS)",
     "amount_sompi": 8419316585,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/5442c9e6322de6a7e9ae3ac5ac677b38e9d9745916b9255f8d790653a6fc13c9"
+    "explorer": "https://tn10.kaspa.stream/transactions/5442c9e6322de6a7e9ae3ac5ac677b38e9d9745916b9255f8d790653a6fc13c9"
   },
   {
     "txid": "663b9c56a01d73c2876773cbb45682dca997a07e316ad81203bdb6fdcbce6eb3",
     "purpose": "écriture d'un collar par le coffre (mineur sans preuve, 1 unités-jours, put 53.02275102 KAS, call 35.34850068 KAS)",
     "amount_sompi": 8837125170,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/663b9c56a01d73c2876773cbb45682dca997a07e316ad81203bdb6fdcbce6eb3"
+    "explorer": "https://tn10.kaspa.stream/transactions/663b9c56a01d73c2876773cbb45682dca997a07e316ad81203bdb6fdcbce6eb3"
   },
   {
     "txid": "c02609c1ef0aedb53cd106cb4b0b9bff8402fb87d2d079fb91b7b2cd9f911650",
     "purpose": "paiement en tKAS d'un devis au serveur MCP (adresse ANCHOR)",
     "amount_sompi": 100000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/c02609c1ef0aedb53cd106cb4b0b9bff8402fb87d2d079fb91b7b2cd9f911650"
+    "explorer": "https://tn10.kaspa.stream/transactions/c02609c1ef0aedb53cd106cb4b0b9bff8402fb87d2d079fb91b7b2cd9f911650"
   },
   {
     "txid": "f4bdb3b6669eedd1708cfd7ab831e3b7a18c33e20e6f0e39b88c8d2c4cc871da",
     "purpose": "création de l'accumulateur révisé (genèse, 10 KAS)",
     "amount_sompi": 1000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/f4bdb3b6669eedd1708cfd7ab831e3b7a18c33e20e6f0e39b88c8d2c4cc871da"
+    "explorer": "https://tn10.kaspa.stream/transactions/f4bdb3b6669eedd1708cfd7ab831e3b7a18c33e20e6f0e39b88c8d2c4cc871da"
   },
   {
     "txid": "3516c9ba2c8e2fa03b21438a62701173c38d80c5b98c88bbfeb576d8f35eb4de",
     "purpose": "création du coffre (genèse ; principal senior et junior du protocole)",
     "amount_sompi": 22000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/3516c9ba2c8e2fa03b21438a62701173c38d80c5b98c88bbfeb576d8f35eb4de"
+    "explorer": "https://tn10.kaspa.stream/transactions/3516c9ba2c8e2fa03b21438a62701173c38d80c5b98c88bbfeb576d8f35eb4de"
   },
   {
     "txid": "c1e0abb36d886a6d6d2f8c5d06ddee5f7f55825578c1d0d8287c72808f1d34fd",
     "purpose": "création de la réserve qSEN (KCC-20, propriétaire : le coffre)",
     "amount_sompi": 1000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/c1e0abb36d886a6d6d2f8c5d06ddee5f7f55825578c1d0d8287c72808f1d34fd"
+    "explorer": "https://tn10.kaspa.stream/transactions/c1e0abb36d886a6d6d2f8c5d06ddee5f7f55825578c1d0d8287c72808f1d34fd"
   },
   {
     "txid": "b379b79e77a42333bb21c3cffd07f048a20afc7a8d6dfc3353a4c88a8d6bf81d",
     "purpose": "création de la réserve qJUN (KCC-20, propriétaire : le coffre)",
     "amount_sompi": 1000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/b379b79e77a42333bb21c3cffd07f048a20afc7a8d6dfc3353a4c88a8d6bf81d"
+    "explorer": "https://tn10.kaspa.stream/transactions/b379b79e77a42333bb21c3cffd07f048a20afc7a8d6dfc3353a4c88a8d6bf81d"
   },
   {
     "txid": "f2aab3a2d05c177441dcb49cfa425684bf21790471cd12323ce286e07fa11172",
     "purpose": "initialisation du coffre : il apprend ses jetons qSEN et qJUN (signature du déployeur)",
     "amount_sompi": 22000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/f2aab3a2d05c177441dcb49cfa425684bf21790471cd12323ce286e07fa11172"
+    "explorer": "https://tn10.kaspa.stream/transactions/f2aab3a2d05c177441dcb49cfa425684bf21790471cd12323ce286e07fa11172"
   },
   {
     "txid": "61e9b33f41aca9d65e983df62089ada48a604ae7560755a5e257d905dbe65b08",
     "purpose": "création de l'accumulateur révisé (genèse, 10 KAS)",
     "amount_sompi": 1000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/61e9b33f41aca9d65e983df62089ada48a604ae7560755a5e257d905dbe65b08"
+    "explorer": "https://tn10.kaspa.stream/transactions/61e9b33f41aca9d65e983df62089ada48a604ae7560755a5e257d905dbe65b08"
   },
   {
     "txid": "465e92732d1abe7bb70f2f1f078ec11904ef78b54a8f02ea645f74de7441b2e5",
     "purpose": "relevé de l'accumulateur révisé au bloc dd921982e50ab34a5d77372bcc2608a11e2244939ca22ef82d5816f5022d572d (blue_score 623773136)",
     "amount_sompi": 1000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/465e92732d1abe7bb70f2f1f078ec11904ef78b54a8f02ea645f74de7441b2e5"
+    "explorer": "https://tn10.kaspa.stream/transactions/465e92732d1abe7bb70f2f1f078ec11904ef78b54a8f02ea645f74de7441b2e5"
   },
   {
     "txid": "1e31b7ac6506d4539293dde40780fd10415a0acd3795dfeedac3de33138c46fa",
     "purpose": "relevé de l'accumulateur révisé au bloc 85dbdedb55a97fe3ffe1906090bf78948280e712687e243b2fcc262ef7bda189 (blue_score 623773569)",
     "amount_sompi": 1000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/1e31b7ac6506d4539293dde40780fd10415a0acd3795dfeedac3de33138c46fa"
+    "explorer": "https://tn10.kaspa.stream/transactions/1e31b7ac6506d4539293dde40780fd10415a0acd3795dfeedac3de33138c46fa"
   },
   {
     "txid": "8bddb6c6ae62297c76dfe4bf84cb10d7c28ba7d7004565ea8bc9ca62baf3c419",
     "purpose": "création du coffre (genèse ; principal senior et junior du protocole)",
     "amount_sompi": 22000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/8bddb6c6ae62297c76dfe4bf84cb10d7c28ba7d7004565ea8bc9ca62baf3c419"
+    "explorer": "https://tn10.kaspa.stream/transactions/8bddb6c6ae62297c76dfe4bf84cb10d7c28ba7d7004565ea8bc9ca62baf3c419"
   },
   {
     "txid": "907aa2dc648bc4008620dc8041b0d5f7f54fd47a42abf29e544ee9cdb19458a7",
     "purpose": "création du coffre (genèse ; principal senior et junior du protocole)",
     "amount_sompi": 22000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/907aa2dc648bc4008620dc8041b0d5f7f54fd47a42abf29e544ee9cdb19458a7"
+    "explorer": "https://tn10.kaspa.stream/transactions/907aa2dc648bc4008620dc8041b0d5f7f54fd47a42abf29e544ee9cdb19458a7"
   },
   {
     "txid": "35d2c158db5f1fad620a1aec9da74860e9b386439e646e216118b6147849176a",
     "purpose": "création de la réserve qSEN (KCC-20, propriétaire : le coffre)",
     "amount_sompi": 1000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/35d2c158db5f1fad620a1aec9da74860e9b386439e646e216118b6147849176a"
+    "explorer": "https://tn10.kaspa.stream/transactions/35d2c158db5f1fad620a1aec9da74860e9b386439e646e216118b6147849176a"
   },
   {
     "txid": "0c08e0786f859b1d3588d09ba4dedc0c467e8ed0dfc77f2f708f46bc6274b8f5",
     "purpose": "création de la réserve qJUN (KCC-20, propriétaire : le coffre)",
     "amount_sompi": 1000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/0c08e0786f859b1d3588d09ba4dedc0c467e8ed0dfc77f2f708f46bc6274b8f5"
+    "explorer": "https://tn10.kaspa.stream/transactions/0c08e0786f859b1d3588d09ba4dedc0c467e8ed0dfc77f2f708f46bc6274b8f5"
   },
   {
     "txid": "fac44527eaf8eaf61ed0eecd053101dd9ed2753bc7a36c11c937065cc6c70252",
     "purpose": "initialisation du coffre : il apprend ses jetons qSEN et qJUN (signature du déployeur)",
     "amount_sompi": 22000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/fac44527eaf8eaf61ed0eecd053101dd9ed2753bc7a36c11c937065cc6c70252"
+    "explorer": "https://tn10.kaspa.stream/transactions/fac44527eaf8eaf61ed0eecd053101dd9ed2753bc7a36c11c937065cc6c70252"
   },
   {
     "txid": "788c201b63f517afd4d9d6e4abc742f4d7e0573f184b8310b5f9be688cd04f31",
     "purpose": "relevé de l'accumulateur révisé au bloc e0d01e94da553eaa38406446c1ae3068379b417bd7317dbb21a72446a91d76f5 (blue_score 623775259)",
     "amount_sompi": 1000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/788c201b63f517afd4d9d6e4abc742f4d7e0573f184b8310b5f9be688cd04f31"
+    "explorer": "https://tn10.kaspa.stream/transactions/788c201b63f517afd4d9d6e4abc742f4d7e0573f184b8310b5f9be688cd04f31"
   },
   {
     "txid": "b29a712aa4647d1e046497d39a53367eee4c48b483b4bac8527a0b0894acb81c",
     "purpose": "relevé de l'accumulateur révisé au bloc 615f78b9cafb1f264a028a4d5c9ef3fc1a9a2fcca35c205942b5165e5fa34a84 (blue_score 623776215)",
     "amount_sompi": 1000000000,
-    "explorer": "https://explorer-tn10.kaspa.org/txs/b29a712aa4647d1e046497d39a53367eee4c48b483b4bac8527a0b0894acb81c"
+    "explorer": "https://tn10.kaspa.stream/transactions/b29a712aa4647d1e046497d39a53367eee4c48b483b4bac8527a0b0894acb81c"
   }
 ]

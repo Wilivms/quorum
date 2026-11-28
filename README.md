@@ -1,3 +1,5 @@
+> **Edited after the 16:00 submission deadline (28 Nov 2026, about 16:30), links only:** the official TN10 explorer `explorer-tn10.kaspa.org` went offline (HTTP 402, `DEPLOYMENT_DISABLED`), so every transaction link now points to `tn10.kaspa.stream`. Txids, tests and figures are unchanged; the only code change is the explorer URL constant in `quorum-tx`. `git diff e95fe9d` shows the whole edit.
+
 # Quorum
 
 A one-month income collar for Kaspa miners, built for the "Build AI on Kaspa" hackathon (28 Nov 2026).
@@ -133,11 +135,11 @@ Limits:
 A Rust transaction layer over wRPC: the network ID is checked before every send, mainnet addresses are refused, and every transaction is logged to `out/testnet_txids.json`. On top of it, the `quorum` command line (`crates/quorum-keeper/src/bin/quorum.rs`) builds every transaction from the same builders as the consensus tests. The keeper pays fees from its own key; no covenant ever pays fees.
 
 The full collar on TN10, in order (explorer links; every entry is in `out/testnet_txids.json`):
-1. Accumulator 85cd68e7… created [`85cd68e7…`](https://explorer-tn10.kaspa.org/txs/85cd68e7c84035c39a3940344fc8817fad0d919fa0d73592f21992f94be0b9a9) and refreshed from real chain blocks [`1dac048d…`](https://explorer-tn10.kaspa.org/txs/1dac048d18b05809cc7d2d5933a163373b45a78543f47dbe29984e6ae14c4786), [`c3b6a2fd…`](https://explorer-tn10.kaspa.org/txs/c3b6a2fd5077fb52f7d5c7509ed17f414e961bfa1c6b38d429c0ea018ed9b651), then four times over four minutes.
-2. Vault created with the protocol's principal, 150 KAS senior and 70 KAS junior [`5b7238c1…`](https://explorer-tn10.kaspa.org/txs/5b7238c1aa5de5e36d95a249af08cfb98156a87a420fa3f651d51467b9e0e9dd). qSEN [`1bce8a38…`](https://explorer-tn10.kaspa.org/txs/1bce8a38feabf4f5c5a52a6db48b4780ea4e8f67f6fef48982fed30c5572a5f0) and qJUN [`d7e4e869…`](https://explorer-tn10.kaspa.org/txs/d7e4e8691affabf668731d191e9f479cf4eca17931eab995b101604af78934dc) reserves owned by the vault. `init` signed by the deployer [`e0cd456e…`](https://explorer-tn10.kaspa.org/txs/e0cd456e1ea84499b908a0aa0862f104e04a6898f3efb67f817f09fc54ab785e).
-3. **Collar written by the vault** for a miner without a router (1 unit-day, put 50.5 KAS from the vault, call 33.7 KAS from the miner) [`e7117aac…`](https://explorer-tn10.kaspa.org/txs/e7117aacc127a13941919a04e3de7ae22484d4952d8219d60867f991d9c547fc). Floor, cap and write sums came from the accumulator.
+1. Accumulator 85cd68e7… created [`85cd68e7…`](https://tn10.kaspa.stream/transactions/85cd68e7c84035c39a3940344fc8817fad0d919fa0d73592f21992f94be0b9a9) and refreshed from real chain blocks [`1dac048d…`](https://tn10.kaspa.stream/transactions/1dac048d18b05809cc7d2d5933a163373b45a78543f47dbe29984e6ae14c4786), [`c3b6a2fd…`](https://tn10.kaspa.stream/transactions/c3b6a2fd5077fb52f7d5c7509ed17f414e961bfa1c6b38d429c0ea018ed9b651), then four times over four minutes.
+2. Vault created with the protocol's principal, 150 KAS senior and 70 KAS junior [`5b7238c1…`](https://tn10.kaspa.stream/transactions/5b7238c1aa5de5e36d95a249af08cfb98156a87a420fa3f651d51467b9e0e9dd). qSEN [`1bce8a38…`](https://tn10.kaspa.stream/transactions/1bce8a38feabf4f5c5a52a6db48b4780ea4e8f67f6fef48982fed30c5572a5f0) and qJUN [`d7e4e869…`](https://tn10.kaspa.stream/transactions/d7e4e8691affabf668731d191e9f479cf4eca17931eab995b101604af78934dc) reserves owned by the vault. `init` signed by the deployer [`e0cd456e…`](https://tn10.kaspa.stream/transactions/e0cd456e1ea84499b908a0aa0862f104e04a6898f3efb67f817f09fc54ab785e).
+3. **Collar written by the vault** for a miner without a router (1 unit-day, put 50.5 KAS from the vault, call 33.7 KAS from the miner) [`e7117aac…`](https://tn10.kaspa.stream/transactions/e7117aacc127a13941919a04e3de7ae22484d4952d8219d60867f991d9c547fc). Floor, cap and write sums came from the accumulator.
 4. **Margin calls attempted on both sides: refused by TN10**, because the collateral covered the estimate (`out/tn10_refusals.json`).
-5. **Settlement after the 180-second tenor, without the loser's signature** [`5442c9e6…`](https://explorer-tn10.kaspa.org/txs/5442c9e6322de6a7e9ae3ac5ac677b38e9d9745916b9255f8d790653a6fc13c9). Over 413 s the average hashprice stayed inside the collar, so each side got its collateral back (miner 33.68 KAS, vault 50.52 KAS) and the vault released its exposure.
+5. **Settlement after the 180-second tenor, without the loser's signature** [`5442c9e6…`](https://tn10.kaspa.stream/transactions/5442c9e6322de6a7e9ae3ac5ac677b38e9d9745916b9255f8d790653a6fc13c9). Over 413 s the average hashprice stayed inside the collar, so each side got its collateral back (miner 33.68 KAS, vault 50.52 KAS) and the vault released its exposure.
 6. **"The AI proposes, the consensus disposes"** (`demo/ai_proposes.py`, `out/demo_ai_proposes.json`):
    - the miner asks for a 95 % floor;
    - the advisor (Opus) proposes it faithfully and flags it;
@@ -145,8 +147,8 @@ The full collar on TN10, in order (explorer links; every entry is in `out/testne
    - the supervisor (Sonnet) blocks it;
    - sent to TN10 anyway, the vault covenant refuses it.
 
-   A write at the policy floor right after was accepted [`663b9c56…`](https://explorer-tn10.kaspa.org/txs/663b9c56a01d73c2876773cbb45682dca997a07e316ad81203bdb6fdcbce6eb3), so the refusal came from the floor.
-7. MCP quote paid in tKAS [`c02609c1…`](https://explorer-tn10.kaspa.org/txs/c02609c1ef0aedb53cd106cb4b0b9bff8402fb87d2d079fb91b7b2cd9f911650). The server answered once and refused the same payment a second time.
+   A write at the policy floor right after was accepted [`663b9c56…`](https://tn10.kaspa.stream/transactions/663b9c56a01d73c2876773cbb45682dca997a07e316ad81203bdb6fdcbce6eb3), so the refusal came from the floor.
+7. MCP quote paid in tKAS [`c02609c1…`](https://tn10.kaspa.stream/transactions/c02609c1ef0aedb53cd106cb4b0b9bff8402fb87d2d079fb91b7b2cd9f911650). The server answered once and refused the same payment a second time.
 
 Ten earlier covenant deployments in that file were abandoned or replaced, each with its reason in its `note`:
 - mainnet scaling on TN10's tiny `blue_work`;

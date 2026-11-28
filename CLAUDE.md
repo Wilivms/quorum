@@ -59,7 +59,7 @@ Les commits et les pushs se font depuis la machine de Wiliams, avec sa config gi
 - TN10 :
   - wRPC : le resolver par défaut (l'URL photon-10 en dur boucle sur une redirection 308) ;
   - API REST https://api-tn10.kaspa.org ;
-  - explorateur https://explorer-tn10.kaspa.org.
+  - explorateur https://tn10.kaspa.stream (explorer-tn10.kaspa.org est désactivé depuis le 28/11, 402 Vercel).
 - Le prix vient du mainnet. Le hashrate lu par l'accumulateur est celui du réseau où il tourne.
 
 ## Pièges déjà rencontrés

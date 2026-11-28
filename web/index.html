@@ -224,7 +224,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between}
 <div class="pst"><div class="who">vault.sil · TN10</div><h3>Sent anyway: covenant refuses</h3><p>“Script ran, but verification failed.” The floor comes from the accumulator, not the caller.</p><span class="tag no">rejected · 84618b73…</span></div>
 <div class="pst"><div class="who">vault.sil · TN10</div><h3>At the policy floor: accepted</h3><p>The same write at 80% goes through right after, so the refusal came from the floor.</p><span class="tag ok">accepted · 663b9c56…</span></div>
 </div>
-<div class="cta"><button class="btn pri" id="play">Replay the run</button><a class="btn" href="https://explorer-tn10.kaspa.org/txs/663b9c56a01d73c2876773cbb45682dca997a07e316ad81203bdb6fdcbce6eb3" target="_blank" rel="noopener">Accepted write on the explorer</a></div>
+<div class="cta"><button class="btn pri" id="play">Replay the run</button><a class="btn" href="https://tn10.kaspa.stream/transactions/663b9c56a01d73c2876773cbb45682dca997a07e316ad81203bdb6fdcbce6eb3" target="_blank" rel="noopener">Accepted write on the explorer</a></div>
 <div class="grid g3" style="margin-top:40px">
 <div class="card"><h3>Keyless MCP server</h3><p>Any agent can ask for a quote computed with the vault's own formulas, a plan, the vault status, advice, or an unsigned transaction for the miner to sign. A paid quote answers only once per TN10 payment.</p><span class="file">mcp/server.py · paid_quote c02609c1…</span></div>
 <div class="card"><h3>AI red team</h3><p>Claude Opus 5.5 writes attacks against the invariants of each covenant; each one becomes a mutated transaction replayed in TestConsensus. 24 attacks (9 accumulator, 8 collar, 7 vault): all refused in TestConsensus and kept as regression tests.</p><span class="file">agents/red_team.py · tests/red_team/</span></div>
@@ -349,7 +349,7 @@ document.getElementById('play').onclick=play;
 new IntersectionObserver((es,o)=>{if(es[0].isIntersecting){play();o.disconnect()}},{threshold:.4}).observe(document.getElementById('pipe'));
 })();
 
-const E='https://explorer-tn10.kaspa.org/txs/';
+const E='https://tn10.kaspa.stream/transactions/';
 const TL=[
 ['Accumulator created and refreshed from real chain blocks','Hashrate and subsidy read from the KIP-21 sequencing commitment, then four more refreshes over four minutes.',[['85cd68e7','85cd68e7c84035c39a3940344fc8817fad0d919fa0d73592f21992f94be0b9a9'],['1dac048d','1dac048d18b05809cc7d2d5933a163373b45a78543f47dbe29984e6ae14c4786'],['c3b6a2fd','c3b6a2fd5077fb52f7d5c7509ed17f414e961bfa1c6b38d429c0ea018ed9b651']]],
 ['Vault created: 150 KAS senior, 70 KAS junior','qSEN and qJUN reserves owned by the vault, then init signed by the deployer.',[['5b7238c1','5b7238c1aa5de5e36d95a249af08cfb98156a87a420fa3f651d51467b9e0e9dd'],['qSEN 1bce8a38','1bce8a38feabf4f5c5a52a6db48b4780ea4e8f67f6fef48982fed30c5572a5f0'],['qJUN d7e4e869','d7e4e8691affabf668731d191e9f479cf4eca17931eab995b101604af78934dc'],['init e0cd456e','e0cd456e1ea84499b908a0aa0862f104e04a6898f3efb67f817f09fc54ab785e']]],
