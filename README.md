@@ -173,7 +173,7 @@ Run at the script-engine level, with random states (64 cases per property):
   - the router on TN10: we do not mine TN10, so the TN10 collar uses the unproven budget;
   - deposits and redemptions of shares on TN10 (tested in consensus only);
   - a margin call that actually triggers on TN10 (it needs a real market move);
-  - an AI red team, proptest, the replay of the 44 months in consensus, ZK bootstrapping.
+  - the replay of the 44 months in consensus, ZK bootstrapping.
 - The risk model and the backtests exist as design notes and as the price agent above.
 - Data: one ASIC wave in the history; the 5 % cost of hashrate rental used in the manipulation analysis is an assumption.
 - The AI never holds a key and never spends. Nothing in this repository gives an agent signing authority.
