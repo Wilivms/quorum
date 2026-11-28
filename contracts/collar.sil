@@ -43,6 +43,10 @@ contract Collar(
         int sumPDt;
         int sumHpDt;
         int lastPrice;
+        int cpTs;
+        int cpWork;
+        int rateCur;
+        int ratePrev;
     }
 
     function readAcc(int accIdx) : (int, int, int, int, int) {

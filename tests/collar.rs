@@ -64,7 +64,7 @@ async fn the_put_pays_the_miner_on_the_contract_average_without_any_signature() 
 #[tokio::test]
 async fn the_call_pays_the_vault_above_the_cap() {
     let (mut e, v) = setup().await;
-    let c = written(&mut e, 10, 50, 5).await;
+    let c = written(&mut e, 1, 10, 5).await;
     advance(&mut e, &[9, 14]).await;
     let (to_miner, to_vault) = expected_settlement(&e, &c);
     assert!(to_vault > PUT_COLL as i64 && to_miner < CALL_COLL as i64, "le call paie : {to_miner} {to_vault}");
@@ -75,7 +75,7 @@ async fn the_call_pays_the_vault_above_the_cap() {
 #[tokio::test]
 async fn inside_the_collar_each_side_gets_its_collateral_back() {
     let (mut e, v) = setup().await;
-    let c = written(&mut e, 50, 200, 5).await;
+    let c = written(&mut e, 1, 1000, 5).await;
     advance(&mut e, &[9, 14]).await;
     let (to_miner, to_vault) = expected_settlement(&e, &c);
     assert_eq!((to_miner, to_vault), (CALL_COLL as i64, PUT_COLL as i64));
@@ -164,7 +164,9 @@ async fn margin_call_window_liquidation_and_cure() {
     let short_clear = collar_keep_tx(&e, &c, "clear", vec![ArtifactValue::Int(0)], &Terms { called_at: 0, called_side: 0, ..c.terms }, 0);
     refused(&mut e, short_clear, "levée de l'appel sans recharge").await;
 
-    advance(&mut e, &[10]).await;
+    advance(&mut e, &[12]).await;
+    let (_, _, now) = avg(&e.state, &c.terms);
+    assert!(now >= c.terms.called_at + c.terms.window, "la fenêtre est passée : {now}");
     let (hp_est, p_est) = estimate(&c.terms, &e.state);
     let (put, call) = raw_legs(&c.terms, hp_est, p_est);
     let (m, vv) = split(&c.terms, c.value as i64, put, call);

@@ -1,6 +1,6 @@
 pragma silverscript ^0.1.0;
 
-contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt, int initSumHDt, int initLastH, int initSumPDt, int initSumHpDt, int initLastPrice, int loBytes, int msPerUnit, int k100, int jumpWindow, pubkey oracle) {
+contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt, int initSumHDt, int initLastH, int initSumPDt, int initSumHpDt, int initLastPrice, int initCpTs, int initCpWork, int initRateCur, int initRatePrev, int loBytes, int msPerUnit, int k100, int jumpWindow, int cpPeriod, pubkey oracle) {
     int lastTs = initTs;
     int lastWork = initWork;
     int lastBlueScore = initBlueScore;
@@ -10,6 +10,10 @@ contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt,
     int sumPDt = initSumPDt;
     int sumHpDt = initSumHpDt;
     int lastPrice = initLastPrice;
+    int cpTs = initCpTs;
+    int cpWork = initCpWork;
+    int rateCur = initRateCur;
+    int ratePrev = initRatePrev;
 
     int constant MAX_DEPTH = 6;
     int constant MAX_HI = 8;
@@ -98,6 +102,14 @@ contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt,
         int newSumHDt = sumHDt;
         int newSumPDt = sumPDt;
         int newSumHpDt = sumHpDt;
+        int newCpTs = cpTs;
+        int newCpWork = cpWork;
+        int newRateCur = rateCur;
+        int newRatePrev = ratePrev;
+        if (lastTs == 0) {
+            newCpTs = ts;
+            newCpWork = work;
+        }
         if (lastTs > 0) {
             dt = (ts - lastTs) / msPerUnit;
             int dw = work - lastWork;
@@ -109,6 +121,13 @@ contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt,
             newSumHDt = sumHDt + h * dt;
             newSumPDt = sumPDt + price * dt;
             newSumHpDt = sumHpDt + (price * (h / 1000) / 100000) * dt;
+            int span = (ts - cpTs) / msPerUnit;
+            if (span >= cpPeriod) {
+                newRatePrev = rateCur;
+                newRateCur = (work - cpWork) * 1000 / span;
+                newCpTs = ts;
+                newCpWork = work;
+            }
         }
 
         require(OpAuthOutputCount(this.activeInputIndex) == 1);
@@ -123,7 +142,11 @@ contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt,
             lastH: h,
             sumPDt: newSumPDt,
             sumHpDt: newSumHpDt,
-            lastPrice: price
+            lastPrice: price,
+            cpTs: newCpTs,
+            cpWork: newCpWork,
+            rateCur: newRateCur,
+            ratePrev: newRatePrev
         });
     }
 
@@ -140,7 +163,11 @@ contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt,
             lastH: lastH,
             sumPDt: sumPDt,
             sumHpDt: sumHpDt,
-            lastPrice: lastPrice
+            lastPrice: lastPrice,
+            cpTs: cpTs,
+            cpWork: cpWork,
+            rateCur: rateCur,
+            ratePrev: ratePrev
         });
     }
 }

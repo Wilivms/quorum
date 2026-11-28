@@ -270,3 +270,21 @@ async fn hostile_mutants_of_an_honest_refresh_are_refused() {
     println!("{total} mutants, acceptés : {accepted:?}");
     assert!(accepted.is_empty(), "{} mutants sur {total} acceptés : {accepted:?}", accepted.len());
 }
+
+#[tokio::test]
+async fn the_work_rate_checkpoints_follow_the_chain() {
+    set_cp_period(3);
+    let mut e = env(20).await;
+    for b in [3, 5, 7, 10, 14] {
+        let w = e.witness(b);
+        e.accept(&w).await;
+    }
+    assert!(e.state.rate_cur > 0 && e.state.rate_prev > 0, "{:?}", e.state);
+    let ratio = e.state.rate_cur as f64 / e.state.rate_prev as f64;
+    assert!((0.8..1.25).contains(&ratio), "même hashrate de test, taux stable : {ratio}");
+    let mut forged = expected_next(&e.state, &e.witness(18), subsidy_of(&e.witness(18)), work_of(&e.witness(18)), PRICE);
+    forged.rate_cur /= 2;
+    let w = e.witness(18);
+    let t = e.tx_for(&w, Some(forged), e.value);
+    refused(&mut e, t, "taux de travail falsifié dans l'état suivant").await;
+}

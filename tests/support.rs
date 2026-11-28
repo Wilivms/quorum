@@ -100,6 +100,10 @@ pub struct AccState {
     pub sum_p_dt: i64,
     pub sum_hp_dt: i64,
     pub last_price: i64,
+    pub cp_ts: i64,
+    pub cp_work: i64,
+    pub rate_cur: i64,
+    pub rate_prev: i64,
 }
 
 pub const LO_BYTES: i64 = 0;
@@ -108,6 +112,15 @@ pub const MS_PER_UNIT: i64 = 1;
 thread_local! {
     static K100_CELL: std::cell::Cell<i64> = const { std::cell::Cell::new(1000) };
     static JUMP_WINDOW_CELL: std::cell::Cell<i64> = const { std::cell::Cell::new(1000) };
+    static CP_PERIOD_CELL: std::cell::Cell<i64> = const { std::cell::Cell::new(3) };
+}
+
+pub fn cp_period() -> i64 {
+    CP_PERIOD_CELL.with(|c| c.get())
+}
+
+pub fn set_cp_period(v: i64) {
+    CP_PERIOD_CELL.with(|c| c.set(v));
 }
 
 pub fn jump_window() -> i64 {
@@ -136,7 +149,7 @@ pub fn oracle_pubkey() -> ArtifactValue {
 
 pub fn state_args(s: &AccState) -> Vec<ArtifactValue> {
     let mut v: Vec<ArtifactValue> =
-        [s.ts, s.work, s.blue_score, s.sum_dt, s.sum_h_dt, s.last_h, s.sum_p_dt, s.sum_hp_dt, s.last_price, LO_BYTES, MS_PER_UNIT, k100(), jump_window()]
+        [s.ts, s.work, s.blue_score, s.sum_dt, s.sum_h_dt, s.last_h, s.sum_p_dt, s.sum_hp_dt, s.last_price, s.cp_ts, s.cp_work, s.rate_cur, s.rate_prev, LO_BYTES, MS_PER_UNIT, k100(), jump_window(), cp_period()]
             .into_iter()
             .map(ArtifactValue::Int)
             .collect();
@@ -210,6 +223,10 @@ pub fn push_data(data: &[u8]) -> Vec<u8> {
 
 pub fn expected_next(prev: &AccState, w: &Witness, subsidy: i64, work: i64, price: i64) -> AccState {
     let mut next = AccState { ts: w.ts as i64, work, blue_score: w.blue_score as i64, last_price: price, ..*prev };
+    if prev.ts == 0 {
+        next.cp_ts = w.ts as i64;
+        next.cp_work = work;
+    }
     if prev.ts > 0 {
         let dt = (w.ts as i64 - prev.ts) / MS_PER_UNIT;
         let dw = work - prev.work;
@@ -219,6 +236,13 @@ pub fn expected_next(prev: &AccState, w: &Witness, subsidy: i64, work: i64, pric
         next.last_h = h;
         next.sum_p_dt = prev.sum_p_dt + price * dt;
         next.sum_hp_dt = prev.sum_hp_dt + (price * (h / 1000) / 100_000) * dt;
+        let span = (w.ts as i64 - prev.cp_ts) / MS_PER_UNIT;
+        if span >= cp_period() {
+            next.rate_prev = prev.rate_cur;
+            next.rate_cur = (work - prev.cp_work) * 1000 / span;
+            next.cp_ts = w.ts as i64;
+            next.cp_work = work;
+        }
     }
     next
 }
@@ -304,7 +328,7 @@ use kaspa_consensus_core::blockstatus::BlockStatus;
 use kaspa_consensus_core::tx::TransactionId;
 use quorum_tx::witness;
 
-pub const START: AccState = AccState { ts: 0, work: 0, blue_score: 0, sum_dt: 0, sum_h_dt: 0, last_h: 0, sum_p_dt: 0, sum_hp_dt: 0, last_price: 0 };
+pub const START: AccState = AccState { ts: 0, work: 0, blue_score: 0, sum_dt: 0, sum_h_dt: 0, last_h: 0, sum_p_dt: 0, sum_hp_dt: 0, last_price: 0, cp_ts: 0, cp_work: 0, rate_cur: 0, rate_prev: 0 };
 pub const PRICE: i64 = 2_586_000;
 
 pub struct Env {
@@ -640,4 +664,61 @@ pub fn collar_keep_tx(e: &Env, c: &CollarUtxo, entry: &str, args: Vec<ArtifactVa
         outputs.push(TransactionOutput::new(e.funder_value - add, anyone()));
     }
     build(inputs, entries, outputs)
+}
+
+pub const SHARE_SOURCE: &str = include_str!("../contracts/share.sil");
+pub const SHARE_UTXO_VALUE: u64 = 1_000_000_000;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ShareState {
+    pub amount: i64,
+    pub owner: [u8; 32],
+    pub scheme: u8,
+}
+
+pub fn share_args(s: &ShareState) -> Vec<ArtifactValue> {
+    vec![
+        ArtifactValue::Int(s.amount),
+        ArtifactValue::Bytes(s.owner.to_vec()),
+        ArtifactValue::Byte(s.scheme),
+        ArtifactValue::Byte(0),
+        ArtifactValue::Bytes(vec![0; 32]),
+        ArtifactValue::Bytes(vec![0; 32]),
+    ]
+}
+
+pub fn share_at(s: &ShareState) -> SilAbiArtifact {
+    compile(SHARE_SOURCE, &share_args(s))
+}
+
+pub fn share_entry(s: &ShareState, cov: [u8; 32]) -> UtxoEntry {
+    UtxoEntry::new(SHARE_UTXO_VALUE, script_public_key_of(&share_at(s)), 0, false, Some(Hash::from_bytes(cov)))
+}
+
+pub fn share_output(s: &ShareState, cov: [u8; 32], authorizing: u16, value: u64) -> TransactionOutput {
+    TransactionOutput::with_covenant(value, script_public_key_of(&share_at(s)), Some(CovenantBinding::new(authorizing, Hash::from_bytes(cov))))
+}
+
+pub fn transfer_args(outs: &[ShareState], witness: Vec<u8>) -> Vec<ArtifactValue> {
+    vec![
+        ArtifactValue::Array(outs.iter().map(|o| ArtifactValue::Int(o.amount)).collect()),
+        ArtifactValue::Array(outs.iter().map(|o| ArtifactValue::Bytes(o.owner.to_vec())).collect()),
+        ArtifactValue::Bytes(outs.iter().map(|o| o.scheme).collect()),
+        ArtifactValue::Bytes(witness),
+    ]
+}
+
+pub fn keypair(seed: u8) -> secp256k1::Keypair {
+    secp256k1::Keypair::from_seckey_slice(secp256k1::SECP256K1, &[seed; 32]).unwrap()
+}
+
+pub fn xonly(k: &secp256k1::Keypair) -> [u8; 32] {
+    k.x_only_public_key().0.serialize()
+}
+
+pub fn tx_signature(tx: &Transaction, entries: &[UtxoEntry], idx: usize, k: &secp256k1::Keypair) -> Vec<u8> {
+    use kaspa_consensus_core::hashing::sighash_type::SIG_HASH_ALL;
+    let populated = kaspa_consensus_core::tx::PopulatedTransaction::new(tx, entries.to_vec());
+    let full = kaspa_consensus_core::sign::sign_input(&populated, idx, &k.secret_bytes(), SIG_HASH_ALL);
+    full[1..].to_vec()
 }

@@ -1,0 +1,81 @@
+pragma silverscript ^0.1.0;
+
+contract QuorumShare(
+    int initAmount,
+    byte[32] initOwner,
+    byte initOwnerScheme,
+    byte initBorrowScheme,
+    byte[32] initBorrowGuard,
+    byte[32] initExtension
+) {
+    int amount = initAmount;
+    byte[32] owner = initOwner;
+    byte owner_scheme = initOwnerScheme;
+    byte borrow_scheme = initBorrowScheme;
+    byte[32] borrow_guard = initBorrowGuard;
+    byte[32] extension_commitment = initExtension;
+
+    int constant MAX_TOKEN_INPUTS = 3;
+    int constant MAX_TOKEN_OUTPUTS = 3;
+
+    function authorize(byte[] auth) {
+        if (owner_scheme == byte(0x00)) {
+            require(auth.length == 65);
+            require(checkSig(sig(auth), pubkey(owner)));
+        } else {
+            require(owner_scheme == byte(0x04));
+            require(auth.length == 0);
+            require(OpCovInputCount(owner) > 0);
+        }
+    }
+
+    entry transfer(int[] amounts, byte[32][] owners, byte[] schemes, byte[] witness) {
+        int me = this.activeInputIndex;
+        byte[32] cov = OpInputCovenantId(me);
+        require(OpCovInputIdx(cov, 0) == me);
+        require(witness.length >= 1);
+        require(witness.slice(0, 1) == byte[](0x00));
+        authorize(witness.slice(1, witness.length));
+
+        int nIn = OpCovInputCount(cov);
+        require(nIn <= MAX_TOKEN_INPUTS);
+        int nOut = OpCovOutputCount(cov);
+        require(nOut <= MAX_TOKEN_OUTPUTS);
+        require(amounts.length == nOut);
+        require(owners.length == nOut);
+        require(schemes.length == nOut);
+
+        int inSum = 0;
+        for(i, 0, nIn, MAX_TOKEN_INPUTS) {
+            State s = readInputState(OpCovInputIdx(cov, i));
+            require(s.extension_commitment == extension_commitment);
+            require(s.borrow_scheme == byte(0x00));
+            inSum = inSum + s.amount;
+        }
+
+        int outSum = 0;
+        for(k, 0, nOut, MAX_TOKEN_OUTPUTS) {
+            int a = amounts[k];
+            require(a >= 0);
+            byte sch = schemes[k];
+            require(sch == byte(0x00) || sch == byte(0x04));
+            validateOutputState(OpCovOutputIdx(cov, k), State {
+                amount: a,
+                owner: owners[k],
+                owner_scheme: sch,
+                borrow_scheme: byte(0x00),
+                borrow_guard: borrow_guard,
+                extension_commitment: extension_commitment
+            });
+            outSum = outSum + a;
+        }
+        require(inSum == outSum);
+    }
+
+    entry transfer_delegator(byte[] witness) {
+        int me = this.activeInputIndex;
+        byte[32] cov = OpInputCovenantId(me);
+        require(OpCovInputIdx(cov, 0) != me);
+        authorize(witness);
+    }
+}
