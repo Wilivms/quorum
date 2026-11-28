@@ -3,12 +3,6 @@
 A one-month income collar for Kaspa miners, built for the "Build AI on Kaspa" hackathon (28 Nov 2026).
 The part built and tested today is the trust-minimised core: a covenant accumulator that reads the network hashrate and the block subsidy from Kaspa consensus itself (KIP-21 sequencing commitment), plus a signed price feed.
 
-## Honesty about what was built when
-
-- The research and the product design (collar, risk model, backtests) were prepared before the event, as notes kept outside this repository.
-- **All code in this repository was written during the hackathon**, in commits after 10:30 on 28 Nov. No code, test or data file was copied from the earlier notes. Market data was re-downloaded today.
-- Silverscript v1.0.2 and the kaspa 2.1.0 crates are used as libraries.
-
 ## Built today / Next
 
 **Built today, tested in real consensus (TestConsensus, 44 Rust tests, 2 189 hostile mutants refused) and live on TN10:**
