@@ -1,15 +1,13 @@
 pragma silverscript ^0.1.0;
 
-contract Accumulator(int initTs, int initWork, int initBlueScore) {
+contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt, int initSumHDt, int initLastH, int loBytes, int msPerUnit, int k100) {
     int lastTs = initTs;
     int lastWork = initWork;
     int lastBlueScore = initBlueScore;
-    int sumDt = 0;
-    int sumHDt = 0;
-    int lastH = 0;
+    int sumDt = initSumDt;
+    int sumHDt = initSumHDt;
+    int lastH = initLastH;
 
-    int constant WORK_SHIFT_BYTES = 7;
-    int constant K100 = 119904;
     int constant MAX_DEPTH = 6;
     int constant MAX_HI = 8;
     int constant FEE = 100000;
@@ -32,7 +30,7 @@ contract Accumulator(int initTs, int initWork, int initBlueScore) {
 
         require(workHi.length >= 1);
         require(workHi.length <= MAX_HI);
-        require(workLo.length == WORK_SHIFT_BYTES);
+        require(workLo.length == loBytes);
         require(workHi.slice(0, 1) != byte[](0x00));
         require(payload.length >= 16);
         require(depth <= MAX_DEPTH);
@@ -76,12 +74,12 @@ contract Accumulator(int initTs, int initWork, int initBlueScore) {
         int newSumDt = sumDt;
         int newSumHDt = sumHDt;
         if (lastTs > 0) {
-            dt = ts - lastTs;
+            dt = (ts - lastTs) / msPerUnit;
             int dw = work - lastWork;
             require(dt > 0);
             require(dw > 0);
             require(blueScore > lastBlueScore);
-            h = subsidy * dt * K100 / dw / 100;
+            h = subsidy * dt * k100 / dw / 100;
             newSumDt = sumDt + dt;
             newSumHDt = sumHDt + h * dt;
         }

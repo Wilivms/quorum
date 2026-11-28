@@ -5,7 +5,7 @@ use kaspa_seq_commit::hashing::{
 };
 use kaspa_seq_commit::types::{MergesetContext, MinerPayloadLeafInput, SeqCommitInput, SeqState};
 
-pub const WORK_LO_BYTES: usize = 7;
+pub const WORK_LO_BYTES_NETWORK: usize = 7;
 
 #[derive(Clone)]
 pub struct MergedBlock {
@@ -76,7 +76,7 @@ fn branch(l: Hash, r: Hash) -> Hash {
     kaspa_merkle::merkle_hash_with_hasher(l, r, kaspa_hashes::SeqCommitMerkleBranch::default())
 }
 
-pub fn build(block: &ChainBlock, leaf_index: usize) -> Witness {
+pub fn build(block: &ChainBlock, leaf_index: usize, lo_bytes: usize) -> Witness {
     let leaves: Vec<Hash> = block.mergeset.iter().map(leaf_of).collect();
     let payload_root = miner_payload_root(leaves.iter().copied());
     let ctx = mergeset_context_hash(&MergesetContext {
@@ -92,7 +92,7 @@ pub fn build(block: &ChainBlock, leaf_index: usize) -> Witness {
     let merged = &block.mergeset[leaf_index];
     let start = merged.blue_work_be.iter().position(|b| *b != 0).unwrap_or(24);
     let stripped = &merged.blue_work_be[start..];
-    let split = stripped.len().saturating_sub(WORK_LO_BYTES);
+    let split = stripped.len().saturating_sub(lo_bytes);
     let path = merkle_path(&leaves, leaf_index);
     let mut path_bytes = Vec::new();
     for (sibling, sibling_is_left) in &path {

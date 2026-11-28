@@ -1,0 +1,193 @@
+use kaspa_consensus_core::api::ConsensusApi;
+use kaspa_consensus_core::blockstatus::BlockStatus;
+use kaspa_consensus_core::tx::{TransactionId, TransactionOutpoint, UtxoEntry};
+use quorum_tests::*;
+use quorum_tx::witness;
+use silverscript_abi::ArtifactValue;
+
+const START: AccState = AccState { ts: 0, work: 0, blue_score: 0, sum_dt: 0, sum_h_dt: 0, last_h: 0 };
+
+#[tokio::test]
+async fn chain_shape_and_witness_matches_consensus() {
+    let acc = acc_at(&START);
+    let outpoint = TransactionOutpoint::new(TransactionId::from_bytes([9; 32]), 0);
+    let entry = UtxoEntry::new(1_000_000_000, script_public_key_of(&acc), 0, false, Some(kaspa_hashes::Hash::from_bytes(COV)));
+    let initial = vec![(outpoint, entry)];
+    let config = config_with(&initial, None);
+    let consensus = start(&config, &initial);
+    let mut tip = config.genesis.hash;
+    for i in 1u64..=6 {
+        let h = i.into();
+        let st = consensus.add_empty_utxo_valid_block_with_parents(h, vec![tip]).await;
+        assert!(matches!(st, Ok(BlockStatus::StatusUTXOValid)), "{st:?}");
+        tip = h;
+    }
+    for i in 2u64..=6 {
+        let hdr = consensus.get_header(i.into()).unwrap();
+        let cb = chain_block(&consensus, i.into());
+        let w = witness::build(&cb, 0, 0);
+        println!("bloc {i}: ts_parent={} daa={} bs={} bw={} payload={}", cb.parent_timestamp, cb.daa_score, cb.blue_score, hdr.blue_work, hex(&w.payload));
+        assert_eq!(w.expected_commit, hdr.accepted_id_merkle_root, "le témoin recalcule la commitment du consensus");
+    }
+}
+
+fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+struct Env {
+    consensus: kaspa_consensus::consensus::test_consensus::TestConsensus,
+    tip: kaspa_hashes::Hash,
+    next_id: u64,
+    outpoint: TransactionOutpoint,
+    state: AccState,
+    value: u64,
+}
+
+async fn env(blocks: u64) -> Env {
+    env_with(blocks, None).await
+}
+
+async fn env_with(blocks: u64, finality: Option<u64>) -> Env {
+    let acc = acc_at(&START);
+    let outpoint = TransactionOutpoint::new(TransactionId::from_bytes([9; 32]), 0);
+    let entry = UtxoEntry::new(1_000_000_000, script_public_key_of(&acc), 0, false, Some(kaspa_hashes::Hash::from_bytes(COV)));
+    let initial = vec![(outpoint, entry)];
+    let config = config_with(&initial, finality);
+    let consensus = start(&config, &initial);
+    let mut tip = config.genesis.hash;
+    for i in 1..=blocks {
+        let h = i.into();
+        consensus.add_empty_utxo_valid_block_with_parents(h, vec![tip]).await.unwrap();
+        tip = h;
+    }
+    Env { consensus, tip, next_id: blocks + 1, outpoint, state: START, value: 1_000_000_000 }
+}
+
+fn subsidy_of(w: &witness::Witness) -> i64 {
+    i64::from_le_bytes(w.payload[8..16].try_into().unwrap())
+}
+
+fn work_of(w: &witness::Witness) -> i64 {
+    let mut v = 0i64;
+    for b in &w.work_hi {
+        v = v * 256 + *b as i64;
+    }
+    v
+}
+
+impl Env {
+    fn witness(&self, block: u64) -> witness::Witness {
+        witness::build(&chain_block(&self.consensus, block.into()), 0, LO_BYTES as usize)
+    }
+
+    fn tx_for(&self, w: &witness::Witness, claimed: Option<AccState>, value_out: u64) -> kaspa_consensus_core::tx::Transaction {
+        let next = claimed.unwrap_or_else(|| expected_next(&self.state, w, subsidy_of(w), work_of(w)));
+        refresh_tx(self.outpoint, &self.state, &next, w, self.value, value_out)
+    }
+
+    fn mempool(&self, tx: &kaspa_consensus_core::tx::Transaction) -> Result<(), String> {
+        use kaspa_consensus_core::api::args::TransactionValidationArgs;
+        let mut m = kaspa_consensus_core::tx::MutableTransaction::from_tx(tx.clone());
+        self.consensus.validate_mempool_transaction(&mut m, &TransactionValidationArgs::default()).map_err(|e| e.to_string())
+    }
+
+    async fn mine(&mut self, txs: Vec<kaspa_consensus_core::tx::Transaction>) -> Result<BlockStatus, String> {
+        let h = self.next_id.into();
+        self.next_id += 1;
+        let tip = self.tip;
+        let built = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.consensus.add_utxo_valid_block_with_parents(h, vec![tip], txs)))
+            .map_err(|p| p.downcast_ref::<String>().cloned().or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default())?;
+        let st = built.await.map_err(|e| e.to_string())?;
+        if matches!(st, BlockStatus::StatusUTXOValid) {
+            self.tip = h;
+        }
+        Ok(st)
+    }
+
+    async fn accept(&mut self, w: &witness::Witness) {
+        let tx = self.tx_for(w, None, self.value - 100_000);
+        self.mempool(&tx).expect("mempool");
+        let st = self.mine(vec![tx.clone()]).await.expect("block");
+        assert!(matches!(st, BlockStatus::StatusUTXOValid), "{st:?}");
+        self.state = expected_next(&self.state, w, subsidy_of(w), work_of(w));
+        self.outpoint = TransactionOutpoint::new(tx.id(), 0);
+        self.value -= 100_000;
+    }
+}
+
+#[tokio::test]
+async fn honest_refreshes_are_accepted_and_the_state_follows_the_chain() {
+    let mut e = env(8).await;
+    let w1 = e.witness(3);
+    e.accept(&w1).await;
+    assert_eq!(e.state.sum_dt, 0, "le premier relevé amorce sans durée");
+    let w2 = e.witness(7);
+    e.accept(&w2).await;
+    let dt = (w2.ts - w1.ts) as i64;
+    assert!(dt > 0 && e.state.sum_dt == dt && e.state.last_h > 0, "{:?}", e.state);
+}
+
+async fn refused(e: &mut Env, tx: kaspa_consensus_core::tx::Transaction, what: &str) {
+    assert!(e.mempool(&tx).is_err(), "{what} : accepté par le mempool");
+    match e.mine(vec![tx]).await {
+        Err(reason) => assert!(reason.contains("SignatureInvalid") || reason.contains("Covenant"), "{what} : refusé pour une raison inattendue : {reason}"),
+        Ok(st) => assert!(!matches!(st, BlockStatus::StatusUTXOValid), "{what} : accepté dans un bloc ({st:?})"),
+    }
+}
+
+async fn primed() -> Env {
+    let mut e = env(10).await;
+    let w = e.witness(3);
+    e.accept(&w).await;
+    e
+}
+
+#[tokio::test]
+async fn attacks_are_refused() {
+    let mut e = primed().await;
+    let good = e.witness(8);
+
+    let mut w = good.clone();
+    w.work_hi = vec![0x7f];
+    { let t = e.tx_for(&w, None, e.value - 100_000); refused(&mut e, t, "faux blue_work").await; }
+
+    let mut w = good.clone();
+    w.payload[8] ^= 0x01;
+    { let t = e.tx_for(&w, None, e.value - 100_000); refused(&mut e, t, "subvention falsifiée").await; }
+
+    let mut w = good.clone();
+    w.merged_hash = kaspa_hashes::Hash::from_bytes([5; 32]);
+    { let t = e.tx_for(&w, None, e.value - 100_000); refused(&mut e, t, "bloc fusionné inventé").await; }
+
+    let mut w = good.clone();
+    w.ts += 1;
+    { let t = e.tx_for(&w, None, e.value - 100_000); refused(&mut e, t, "horodatage falsifié").await; }
+
+    let mut honest = expected_next(&e.state, &good, subsidy_of(&good), work_of(&good));
+    honest.last_h *= 2;
+    { let t = e.tx_for(&good, Some(honest), e.value - 100_000); refused(&mut e, t, "H gonflé dans l'état suivant").await; }
+
+    let mut honest = expected_next(&e.state, &good, subsidy_of(&good), work_of(&good));
+    honest.sum_h_dt += 1;
+    { let t = e.tx_for(&good, Some(honest), e.value - 100_000); refused(&mut e, t, "somme H·dt gonflée").await; }
+
+    { let t = e.tx_for(&good, None, e.value - 100_001); refused(&mut e, t, "un sompi détourné").await; }
+
+    let older = e.witness(2);
+    { let t = e.tx_for(&older, None, e.value - 100_000); refused(&mut e, t, "relevé plus ancien que l'état").await; }
+
+    let ok = e.tx_for(&good, None, e.value - 100_000);
+    assert!(e.mempool(&ok).is_ok(), "le relevé honnête passe toujours après les attaques");
+}
+
+#[tokio::test]
+async fn a_block_older_than_finality_is_refused() {
+    let mut e = env_with(14, Some(6)).await;
+    println!("finalité {} tip bs {}", e.consensus.params().finality_depth(), e.consensus.get_header(e.tip).unwrap().blue_score);
+    let stale = e.witness(3);
+    { let t = e.tx_for(&stale, None, e.value - 100_000); refused(&mut e, t, "bloc trop ancien").await; }
+    let fresh = e.witness(13);
+    let tx = e.tx_for(&fresh, None, e.value - 100_000);
+    assert!(e.mempool(&tx).is_ok(), "un bloc récent passe");
+}
