@@ -1,0 +1,7 @@
+pragma silverscript ^0.1.0;
+
+contract Inbox(byte[32] routerCov) {
+    entry sweep() {
+        require(OpCovInputCount(routerCov) == 1);
+    }
+}

@@ -722,3 +722,107 @@ pub fn tx_signature(tx: &Transaction, entries: &[UtxoEntry], idx: usize, k: &sec
     let full = kaspa_consensus_core::sign::sign_input(&populated, idx, &k.secret_bytes(), SIG_HASH_ALL);
     full[1..].to_vec()
 }
+
+pub const ROUTER_SOURCE: &str = include_str!("../contracts/router.sil");
+pub const INBOX_SOURCE: &str = include_str!("../contracts/inbox.sil");
+pub const BUCKET_DAA: i64 = 5;
+pub const ROUTER_MAX_FEE: i64 = 1_000_000;
+
+pub fn inbox_at(router_cov: [u8; 32]) -> SilAbiArtifact {
+    compile(INBOX_SOURCE, &[ArtifactValue::Bytes(router_cov.to_vec())])
+}
+
+pub fn inbox_parts() -> (Vec<u8>, Vec<u8>) {
+    let a = bytecode(&inbox_at([0x11; 32]));
+    let b = bytecode(&inbox_at([0x22; 32]));
+    let start = a.iter().zip(b.iter()).position(|(x, y)| x != y).unwrap();
+    (a[..start].to_vec(), a[start + 32..].to_vec())
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct RouterState {
+    pub miner: [u8; 32],
+    pub bucket_start: i64,
+    pub cur: i64,
+    pub prev: i64,
+    pub collar_cov: [u8; 32],
+}
+
+pub fn router_at(s: &RouterState) -> SilAbiArtifact {
+    let (pre, suf) = inbox_parts();
+    compile(
+        ROUTER_SOURCE,
+        &[
+            ArtifactValue::Bytes(pre),
+            ArtifactValue::Bytes(suf),
+            ArtifactValue::Int(BUCKET_DAA),
+            ArtifactValue::Int(ROUTER_MAX_FEE),
+            ArtifactValue::Bytes(s.miner.to_vec()),
+            ArtifactValue::Int(s.bucket_start),
+            ArtifactValue::Int(s.cur),
+            ArtifactValue::Int(s.prev),
+            ArtifactValue::Bytes(s.collar_cov.to_vec()),
+        ],
+    )
+}
+
+pub fn router_collect_next(s: &RouterState, sum: i64, daa: i64) -> RouterState {
+    let mut n = RouterState { cur: s.cur + sum, ..*s };
+    if daa >= s.bucket_start + BUCKET_DAA {
+        n.prev = if daa >= s.bucket_start + 2 * BUCKET_DAA { 0 } else { s.cur };
+        n.cur = sum;
+        n.bucket_start = daa;
+    }
+    n
+}
+
+impl Env {
+    pub async fn mine_paying(&mut self, spk: &ScriptPublicKey) -> Hash {
+        use kaspa_consensus_core::coinbase::MinerData;
+        let h: Hash = self.next_id.into();
+        self.next_id += 1;
+        let block = self.consensus.build_utxo_valid_block_with_parents(h, vec![self.tip], MinerData::new(spk.clone(), vec![]), vec![]);
+        let st = self.consensus.validate_and_insert_block(block.to_immutable()).virtual_state_task.await.unwrap();
+        assert!(matches!(st, BlockStatus::StatusUTXOValid));
+        self.tip = h;
+        h
+    }
+
+    pub fn coinbase_outputs_to(&self, spk: &ScriptPublicKey, _blocks: &[Hash]) -> Vec<(TransactionOutpoint, UtxoEntry)> {
+        let mut out: Vec<_> = self
+            .consensus
+            .get_virtual_utxos(None, 1_000_000, false)
+            .into_iter()
+            .filter(|(_, e)| e.is_coinbase && &e.script_public_key == spk)
+            .collect();
+        out.sort_by_key(|(o, _)| (o.transaction_id, o.index));
+        out.truncate(4);
+        out
+    }
+}
+
+pub fn trace_input(tx: &Transaction, entries: Vec<UtxoEntry>, idx: usize) -> (String, Vec<String>) {
+    use kaspa_consensus_core::hashing::sighash::SigHashReusedValuesUnsync;
+    use kaspa_consensus_core::tx::{PopulatedTransaction, VerifiableTransaction};
+    use kaspa_txscript::{caches::Cache, covenants::CovenantsContext, EngineCtx, EngineFlags, TxScriptEngine};
+    let populated = PopulatedTransaction::new(tx, entries);
+    let cov = CovenantsContext::from_tx(&populated).expect("contexte covenant");
+    let reused = SigHashReusedValuesUnsync::new();
+    let cache = Cache::new(100);
+    let mut trace = Vec::new();
+    let res = {
+        let mut vm = TxScriptEngine::from_transaction_input(
+            &populated,
+            &tx.inputs[idx],
+            idx,
+            populated.utxo(idx).unwrap(),
+            EngineCtx::new(&cache).with_reused(&reused).with_covenants_ctx(&cov),
+            EngineFlags { sigop_script_units: 0.into() },
+        )
+        .with_opcode_execution_log_buffer(&mut trace);
+        vm.execute()
+    };
+    let t = String::from_utf8_lossy(&trace).to_string();
+    let ops: Vec<String> = t.lines().filter_map(|l| l.split("Executing opcode: ").nth(1).map(|s| s.split(',').next().unwrap_or("").to_string())).collect();
+    (format!("{res:?}"), ops[ops.len().saturating_sub(30)..].to_vec())
+}

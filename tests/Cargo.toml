@@ -19,6 +19,10 @@ path = "collar.rs"
 name = "share"
 path = "share.rs"
 
+[[test]]
+name = "router"
+path = "router.rs"
+
 [dependencies]
 quorum-tx = { path = "../crates/quorum-tx" }
 silverscript-lang = { git = "https://github.com/kaspanet/silverscript", tag = "v1.0.2" }

@@ -1,0 +1,84 @@
+pragma silverscript ^0.1.0;
+
+contract CoinbaseRouter(
+    byte[] inboxPrefix,
+    byte[] inboxSuffix,
+    int bucketDaa,
+    int maxFee,
+    byte[32] initMiner,
+    int initBucketStart,
+    int initCur,
+    int initPrev,
+    byte[32] initCollarCov
+) {
+    byte[32] miner = initMiner;
+    int bucketStart = initBucketStart;
+    int cur = initCur;
+    int prev = initPrev;
+    byte[32] collarCov = initCollarCov;
+
+    int constant MAX_COINBASES = 4;
+    int constant TOPUP_PCT = 20;
+
+    function keep(int newStart, int newCur, int newPrev, byte[32] newCollar) {
+        int me = this.activeInputIndex;
+        require(OpAuthOutputCount(me) == 1);
+        int o = OpAuthOutputIdx(me, 0);
+        require(tx.outputs[o].value >= tx.inputs[me].value);
+        validateOutputState(o, State {
+            miner: miner,
+            bucketStart: newStart,
+            cur: newCur,
+            prev: newPrev,
+            collarCov: newCollar
+        });
+    }
+
+    entry collect(int first, int n, int collarIdx, int minerIdx) {
+        require(n >= 1);
+        require(n <= MAX_COINBASES);
+        byte[32] cov = OpInputCovenantId(this.activeInputIndex);
+        byte[37] inbox = new ScriptPubKeyP2SHFromRedeemScript(inboxPrefix + byte[](cov) + inboxSuffix);
+        int sum = 0;
+        int daa = 0;
+        for(i, first, first + n, MAX_COINBASES) {
+            require(OpTxInputIsCoinbase(i));
+            require(tx.inputs[i].scriptPubKey == byte[](inbox));
+            sum = sum + tx.inputs[i].value;
+            int d = OpTxInputDaaScore(i);
+            if (d > daa) {
+                daa = d;
+            }
+        }
+
+        int newStart = bucketStart;
+        int newCur = cur + sum;
+        int newPrev = prev;
+        if (daa >= bucketStart + bucketDaa) {
+            newPrev = cur;
+            if (daa >= bucketStart + 2 * bucketDaa) {
+                newPrev = 0;
+            }
+            newCur = sum;
+            newStart = daa;
+        }
+
+        int topup = 0;
+        if (collarCov != byte[32](0x0000000000000000000000000000000000000000000000000000000000000000)) {
+            topup = sum * TOPUP_PCT / 100;
+            require(OpInputCovenantId(collarIdx) == collarCov);
+            require(OpAuthOutputCount(collarIdx) == 1);
+            int co = OpAuthOutputIdx(collarIdx, 0);
+            require(tx.outputs[co].value == tx.inputs[collarIdx].value + topup);
+        }
+        byte[36] minerLock = new ScriptPubKeyP2PK(pubkey(miner));
+        require(tx.outputs[minerIdx].scriptPubKey == byte[](minerLock));
+        require(tx.outputs[minerIdx].value >= sum - topup - maxFee);
+        keep(newStart, newCur, newPrev, collarCov);
+    }
+
+    entry bind(byte[32] newCollar, sig s) {
+        require(checkSig(s, pubkey(miner)));
+        keep(bucketStart, cur, prev, newCollar);
+    }
+}
