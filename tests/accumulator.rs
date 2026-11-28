@@ -308,3 +308,55 @@ async fn price_intervals_must_tile_without_gap_or_overlap() {
     let ok = e.tx_with_price(&next, None, e.value, &PriceBatch::honest(PRICE, next.ts as i64));
     assert!(e.mempool(&ok).is_ok(), "intervalle qui commence à la fin du précédent");
 }
+
+#[tokio::test]
+async fn red_team_attacks_on_the_accumulator_are_refused() {
+    let attacks = red_team("accumulator");
+    assert!(!attacks.is_empty());
+    let mut e = primed().await;
+    let w = e.witness(5);
+    e.accept(&w).await;
+    let good = e.witness(9);
+    let honest_next = expected_next(&e.state, &good, subsidy_of(&good), work_of(&good), PRICE);
+    let mut accepted = Vec::new();
+    for a in &attacks {
+        let tx = match a.operator.as_str() {
+            "state_delta" => {
+                let mut s = honest_next;
+                *acc_field(&mut s, &a.field) += a.delta;
+                e.tx_for(&good, Some(s), e.value)
+            }
+            "witness_delta" => {
+                let mut w = good.clone();
+                match a.field.as_str() {
+                    "ts" => w.ts = (w.ts as i64 + a.delta) as u64,
+                    "daa" => w.daa = (w.daa as i64 + a.delta) as u64,
+                    "blue_score" => w.blue_score = (w.blue_score as i64 + a.delta) as u64,
+                    "subsidy" => w.payload[8] = w.payload[8].wrapping_add(a.delta as u8),
+                    _ => {
+                        let last = w.work_hi.len() - 1;
+                        w.work_hi[last] = w.work_hi[last].wrapping_add(a.delta as u8);
+                    }
+                }
+                e.tx_for(&w, None, e.value)
+            }
+            "price_signed" => e.tx_with_price(&good, None, e.value, &PriceBatch::honest(PRICE * (10000 + a.delta) / 10000, good.ts as i64)),
+            "price_tampered" => e.tx_with_price(&good, None, e.value, &PriceBatch { price: PRICE + a.delta, ..PriceBatch::honest(PRICE, good.ts as i64) }),
+            "price_interval" => e.tx_with_price(&good, None, e.value, &PriceBatch { start: Some(e.state.last_price_end + a.delta), ..PriceBatch::honest(PRICE, good.ts as i64) }),
+            "value_delta" => e.tx_for(&good, None, (e.value as i64 + a.delta) as u64),
+            "extra_covenant_output" => {
+                let mut forged = honest_next;
+                *acc_field(&mut forged, &a.field) += a.delta.max(1);
+                let sig = refresh_sigscript(&e.state, &good, &PriceBatch::honest(PRICE, good.ts as i64));
+                refresh_tx_full(e.outpoint, &e.state, sig, e.value, vec![continuation(&honest_next, e.value), continuation(&forged, 1_000_000_000)], true)
+            }
+            other => panic!("opérateur inconnu {other}"),
+        };
+        if e.mempool(&tx).is_ok() {
+            accepted.push(format!("{} ({})", a.id, a.invariant));
+        }
+    }
+    let honest = e.tx_for(&good, None, e.value);
+    assert!(e.mempool(&honest).is_ok(), "le relevé honnête passe");
+    assert!(accepted.is_empty(), "attaques acceptées : {accepted:?}");
+}

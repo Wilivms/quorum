@@ -70,3 +70,14 @@ def test_cost_is_logged_per_call(tmp_path, monkeypatch):
     usd = llm._log(llm.SONNET, "test", U())
     assert abs(usd - (1000 * 2 + 100 * 10) / 1e6) < 1e-12
     assert llm.total_spent() == round(usd, 6)
+
+
+def test_committed_red_team_attacks_are_executable():
+    import json
+    from pathlib import Path
+    from agents import red_team
+
+    data = json.loads((Path(__file__).resolve().parent.parent / "tests" / "red_team" / "attacks.json").read_text())
+    assert len(data["attacks"]) >= 20
+    for a in data["attacks"]:
+        assert a["operator"] in red_team.CATALOG[a["target"]], a["id"]

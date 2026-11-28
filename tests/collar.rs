@@ -286,3 +286,54 @@ async fn hostile_mutants_of_an_honest_settlement_are_refused() {
     println!("{total} mutants, acceptés : {accepted:?}");
     assert!(accepted.is_empty(), "{} sur {total} acceptés : {accepted:?}", accepted.len());
 }
+
+#[tokio::test]
+async fn red_team_attacks_on_the_collar_are_refused() {
+    let attacks = red_team("collar");
+    assert!(!attacks.is_empty());
+    let (mut e, v) = setup().await;
+    let c = written(&mut e, 200, 1000, 5).await;
+    advance(&mut e, &[7]).await;
+    let mut accepted = Vec::new();
+    let mut check = |e: &Env, tx: Transaction, a: &Attack, acc: &mut Vec<String>| {
+        if e.mempool(&tx).is_ok() {
+            acc.push(format!("{} ({})", a.id, a.invariant));
+        }
+    };
+    for a in attacks.iter().filter(|a| a.operator != "payout_shift") {
+        let tx = match a.operator.as_str() {
+            "settle_early" => {
+                let (m, vv) = expected_settlement(&e, &c);
+                settle_tx(&e, &c, &v, "settle", m, vv)
+            }
+            "continuation_terms" => {
+                let mut next = c.terms;
+                *term_field(&mut next, &a.field) += a.delta;
+                collar_keep_tx(&e, &c, "topUpCall", vec![ArtifactValue::Int(100_000_000)], &next, 100_000_000)
+            }
+            "liquidate_uncalled" => {
+                let (hp, p) = estimate(&c.terms, &e.state);
+                let (put, call) = raw_legs(&c.terms, hp, p);
+                let (m, vv) = split(&c.terms, c.value as i64, put, call);
+                settle_tx(&e, &c, &v, "liquidate", m, vv)
+            }
+            "margin_call_covered" => {
+                let side = if a.delta == 1 { 1 } else { 2 };
+                let (_, _, elapsed) = avg(&e.state, &c.terms);
+                collar_keep_tx(&e, &c, "marginCall", vec![ArtifactValue::Int(0), ArtifactValue::Int(side)], &Terms { called_at: elapsed, called_side: side, ..c.terms }, 0)
+            }
+            other => panic!("opérateur inconnu {other}"),
+        };
+        check(&e, tx, a, &mut accepted);
+    }
+    let honest_topup = collar_keep_tx(&e, &c, "topUpCall", vec![ArtifactValue::Int(100_000_000)], &c.terms, 100_000_000);
+    assert!(e.mempool(&honest_topup).is_ok(), "la recharge honnête passe");
+    advance(&mut e, &[14]).await;
+    let (m, vv) = expected_settlement(&e, &c);
+    for a in attacks.iter().filter(|a| a.operator == "payout_shift") {
+        let tx = settle_tx(&e, &c, &v, "settle", m + a.delta, vv + a.delta2);
+        check(&e, tx, a, &mut accepted);
+    }
+    assert!(e.mempool(&settle_tx(&e, &c, &v, "settle", m, vv)).is_ok(), "le règlement honnête passe");
+    assert!(accepted.is_empty(), "attaques acceptées : {accepted:?}");
+}

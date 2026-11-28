@@ -11,7 +11,7 @@ The part built and tested today is the trust-minimised core: a covenant accumula
 - Vault in two tranches (junior absorbs losses first; exposure ≤ 25 %; junior ≥ 25 %), qSEN/qJUN shares with the KCC-20 state layout, pause on a hashrate jump, size capped by proven production.
 - Coinbase router: production proven with `OpTxInputIsCoinbase`, 20 % of coinbases routed to the call collateral, router lineage checked by the vault.
 - Price agent (history and model, the lower cap published), single signed price source (`QRM1`).
-- AI on the Anthropic API: an advisor with a suitability validator, a supervisor that can only block, and a keyless MCP server with a quote paid in tKAS.
+- AI on the Anthropic API: an advisor with a suitability validator, a supervisor that can only block, a keyless MCP server with a quote paid in tKAS, and an **AI red team** (Opus) that turned the invariants into 24 attacks. All 24 are refused in TestConsensus and replayed as regression tests (`tests/red_team/attacks.json`).
 - TN10 end to end: vault, write, margin calls refused, settlement, and the demo "the AI proposes, the consensus disposes".
 
 **Next:**
@@ -21,7 +21,7 @@ The part built and tested today is the trust-minimised core: a covenant accumula
 - ZK proof of past production and accumulator bootstrap.
 - Community-funded junior tranche.
 - KCC-20 option series.
-- AI red team, proptest, replay of the 44 months.
+- proptest, replay of the 44 months.
 
 ## The idea
 
@@ -126,7 +126,8 @@ Limits:
 - **Supervisor** (`supervisor.py`, Claude Sonnet 5.5). It can only block. Hard rules come first (known action, testnet-10 only, the agent never spends a key, no write during a pause, no settlement before expiry), and the model can add a block, never lift one. Each decision is hashed and journaled.
 - **Keyless MCP server** (`mcp/server.py`). Tools: `chain_quote` (the vault's own formulas on the deployed accumulator), `market_plan`, `vault_status`, `advise`, `unsigned_write` (describes the transaction for the miner to sign) and `paid_quote`. `paid_quote` answers only after checking on TN10 that a transaction paid the server's address, once per payment.
 - Model choice follows `CLAUDE.md`: Opus where reasoning quality matters (the advisor), Sonnet for routine review, Haiku for frequent calls. Every call's cost goes to `out/llm_costs.jsonl`; total spent today: about $0.01.
-- 13 Python tests for the agents and the server, run without an API key; all 45 Python tests pass.
+- **Red team** (`red_team.py`, Claude Opus 5.5). It receives the invariants and a closed catalogue of operators that the Rust harness can execute: claimed state, witness, signed or tampered price, price interval, value, extra covenant output, payout, early settlement, terms changed on a top-up, liquidation without a call, margin call on a covered side, and write terms, size, vault value or call collateral. It proposed 24 attacks, mostly one-sompi or one-unit edge cases. Each target's test (`red_team_attacks_on_the_*`) replays them against an honest transaction in TestConsensus and fails if any is accepted. None was accepted.
+- Python tests for the agents and the server run without an API key.
 
 ### 7. TN10 (`crates/quorum-tx`, `crates/quorum-keeper`)
 A Rust transaction layer over wRPC: the network ID is checked before every send, mainnet addresses are refused, and every transaction is logged to `out/testnet_txids.json`. On top of it, the `quorum` command line (`crates/quorum-keeper/src/bin/quorum.rs`) builds every transaction from the same builders as the consensus tests. The keeper pays fees from its own key; no covenant ever pays fees.

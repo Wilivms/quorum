@@ -217,6 +217,10 @@ struct Written {
 }
 
 fn write_tx(w: &World, notional: i64, tweak: impl Fn(&mut Terms), call_coll_bps: i64) -> Written {
+    write_tx_full(w, notional, tweak, call_coll_bps, 0)
+}
+
+fn write_tx_full(w: &World, notional: i64, tweak: impl Fn(&mut Terms), call_coll_bps: i64, vault_delta: i64) -> Written {
     let acc = w.e.state;
     let revenue = notional * acc.last_h;
     let put_coll = revenue * 6000 / 10000;
@@ -268,7 +272,7 @@ fn write_tx(w: &World, notional: i64, tweak: impl Fn(&mut Terms), call_coll_bps:
         UtxoEntry::new(w.e.funder_value, anyone(), 0, false, None),
     ];
     let outputs = vec![
-        v_out(&next_vault, &w.v.policy, w.v.value - put_coll as u64, 0),
+        v_out(&next_vault, &w.v.policy, (w.v.value as i64 - put_coll + vault_delta) as u64, 0),
         acc_continuation(&acc, w.e.value, 1),
         router_output(&bound, w.router.value, 2, w.router.cov),
         collar_out,
@@ -499,4 +503,40 @@ async fn the_vault_learns_its_share_tokens_once_with_the_deployer_signature() {
     let jun2 = Tok { outpoint: TransactionOutpoint::new(t.id(), 2), ..jun };
     let t = init_tx(&v2, &sen2, &jun2, Some(&deployer_key()), next);
     refused(&mut e, t, "seconde initialisation").await;
+}
+
+#[tokio::test]
+async fn red_team_attacks_on_the_vault_are_refused() {
+    let attacks = red_team("vault");
+    assert!(!attacks.is_empty());
+    let w = world(POLICY, 4).await;
+    let h = w.e.state.last_h;
+    let assets = w.v.value as i64 + w.v.state.exposure;
+    let by_exposure = (assets / 4 - w.v.state.exposure) * 10000 / 6000;
+    let production = w.router.state.cur + w.router.state.prev;
+    let by_production = production * 214 / 100 * 9000 / 10000;
+    let n_max = by_exposure.min(by_production) / h;
+    let honest = write_tx(&w, n_max, |_| {}, 4000).tx;
+    assert!(w.e.mempool(&honest).is_ok(), "l'écriture honnête au maximum passe");
+    let n = n_max / 2;
+    let mut accepted = Vec::new();
+    for a in &attacks {
+        let tx = match a.operator.as_str() {
+            "write_terms" => write_tx(&w, n, |t| *term_field(t, &a.field) += a.delta, 4000).tx,
+            "write_notional" => {
+                let attack_n = (n_max * a.delta + 99) / 100;
+                if attack_n <= n_max {
+                    continue;
+                }
+                write_tx(&w, attack_n, |_| {}, 4000).tx
+            }
+            "write_vault_value" => write_tx_full(&w, n, |_| {}, 4000, a.delta).tx,
+            "write_call_bps" => write_tx(&w, n, |_| {}, a.delta).tx,
+            other => panic!("opérateur inconnu {other}"),
+        };
+        if w.e.mempool(&tx).is_ok() {
+            accepted.push(format!("{} ({})", a.id, a.invariant));
+        }
+    }
+    assert!(accepted.is_empty(), "attaques acceptées : {accepted:?}");
 }

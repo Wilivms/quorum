@@ -1013,3 +1013,59 @@ pub async fn feed_router(e: &mut Env, r: &mut RouterUtxo, blocks: usize) {
     r.outpoint = TransactionOutpoint::new(tx.id(), 0);
     r.state = next;
 }
+
+#[derive(serde::Deserialize, Debug, Clone)]
+pub struct Attack {
+    pub id: String,
+    pub target: String,
+    pub operator: String,
+    pub field: String,
+    pub delta: i64,
+    pub delta2: i64,
+    pub invariant: String,
+}
+
+pub fn red_team(target: &str) -> Vec<Attack> {
+    #[derive(serde::Deserialize)]
+    struct File {
+        attacks: Vec<Attack>,
+    }
+    let f: File = serde_json::from_str(include_str!("red_team/attacks.json")).unwrap();
+    f.attacks.into_iter().filter(|a| a.target == target).collect()
+}
+
+pub fn acc_field<'a>(s: &'a mut AccState, field: &str) -> &'a mut i64 {
+    match field {
+        "ts" => &mut s.ts,
+        "work" => &mut s.work,
+        "blue_score" => &mut s.blue_score,
+        "sum_dt" => &mut s.sum_dt,
+        "sum_h_dt" => &mut s.sum_h_dt,
+        "last_h" => &mut s.last_h,
+        "sum_p_dt" => &mut s.sum_p_dt,
+        "sum_hp_dt" => &mut s.sum_hp_dt,
+        "last_price" => &mut s.last_price,
+        "cp_ts" => &mut s.cp_ts,
+        "cp_work" => &mut s.cp_work,
+        "rate_cur" => &mut s.rate_cur,
+        "rate_prev" => &mut s.rate_prev,
+        _ => &mut s.last_price_end,
+    }
+}
+
+pub fn term_field<'a>(t: &'a mut Terms, field: &str) -> &'a mut i64 {
+    match field {
+        "notional" => &mut t.notional,
+        "floor_hp" => &mut t.floor_hp,
+        "cap_hp" => &mut t.cap_hp,
+        "tenor" => &mut t.tenor,
+        "window" => &mut t.window,
+        "w0_dt" => &mut t.w0_dt,
+        "w0_p_dt" => &mut t.w0_p_dt,
+        "w0_hp_dt" => &mut t.w0_hp_dt,
+        "put_coll" => &mut t.put_coll,
+        "called_at" => &mut t.called_at,
+        "called_side" => &mut t.called_side,
+        _ => &mut t.proven,
+    }
+}

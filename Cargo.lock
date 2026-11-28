@@ -3918,6 +3918,7 @@ dependencies = [
  "kaspa-txscript",
  "quorum-tx",
  "secp256k1",
+ "serde",
  "serde_json",
  "sha2",
  "silverscript-abi",

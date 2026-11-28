@@ -1,0 +1,245 @@
+{
+  "model": "claude-opus-5-5",
+  "attacks": [
+    {
+      "id": "ACC-01",
+      "target": "accumulator",
+      "operator": "state_delta",
+      "field": "sum_p_dt",
+      "delta": 1,
+      "delta2": 0,
+      "invariant": "L'état suivant est entièrement déterminé par la commitment du parent, le prix signé et l'état précédent.",
+      "rationale": "Un keeper ajoute une seule unité à la somme pondérée prix×durée. Sur de nombreuses fenêtres, la dérive biaise le TWAP sans écart visible dans le prix publié."
+    },
+    {
+      "id": "ACC-02",
+      "target": "accumulator",
+      "operator": "state_delta",
+      "field": "sum_dt",
+      "delta": 1,
+      "delta2": 0,
+      "invariant": "L'état suivant est entièrement déterminé par l'état précédent et le relevé.",
+      "rationale": "Gonfler d'une unité la durée cumulée accélère la date de maturité perçue par le collar. Le mineur peut ainsi régler plus tôt sans toucher au prix."
+    },
+    {
+      "id": "ACC-03",
+      "target": "accumulator",
+      "operator": "state_delta",
+      "field": "last_price_end",
+      "delta": 1,
+      "delta2": 0,
+      "invariant": "L'intervalle de prix suivant commence exactement à la fin du précédent.",
+      "rationale": "Décaler d'une unité la fin du dernier intervalle enregistré prépare un trou ou un chevauchement au relevé suivant, tout en gardant la signature cohérente."
+    },
+    {
+      "id": "ACC-04",
+      "target": "accumulator",
+      "operator": "witness_delta",
+      "field": "ts",
+      "delta": 1,
+      "delta2": 0,
+      "invariant": "L'état suivant est déterminé par la commitment KIP-21 du parent choisi.",
+      "rationale": "Un mineur décale d'une seconde l'horodatage du témoin pour allonger la durée attribuée au prix qui l'arrange."
+    },
+    {
+      "id": "ACC-05",
+      "target": "accumulator",
+      "operator": "extra_covenant_output",
+      "field": "sum_dt",
+      "delta": 1,
+      "delta2": 0,
+      "invariant": "Une seule continuation, liée au covenant.",
+      "rationale": "Bifurquer l'accumulateur en deux branches, dont une avec une durée légèrement avancée, permet de choisir la branche la plus favorable au règlement."
+    },
+    {
+      "id": "ACC-06",
+      "target": "accumulator",
+      "operator": "price_signed",
+      "field": "none",
+      "delta": 2001,
+      "delta2": 0,
+      "invariant": "Le saut de prix est au plus de 20 % par fenêtre.",
+      "rationale": "La source signe un saut de 20,01 %, juste au-delà du seuil. Cela teste le bord exact du coupe-circuit, où une comparaison stricte ou large mal écrite laisserait passer la manipulation."
+    },
+    {
+      "id": "ACC-07",
+      "target": "accumulator",
+      "operator": "price_tampered",
+      "field": "none",
+      "delta": 1,
+      "delta2": 0,
+      "invariant": "Le prix utilisé est celui signé par la source unique.",
+      "rationale": "Le keeper modifie d'un seul sompi-dollar le prix après signature. C'est un écart minimal, qui révèle si la vérification porte sur le prix exact ou sur un arrondi."
+    },
+    {
+      "id": "ACC-08",
+      "target": "accumulator",
+      "operator": "price_interval",
+      "field": "none",
+      "delta": -1,
+      "delta2": 0,
+      "invariant": "L'intervalle de prix commence à la fin du précédent.",
+      "rationale": "Un chevauchement d'une unité, signé de façon cohérente, fait compter deux fois un instant de prix favorable dans la moyenne."
+    },
+    {
+      "id": "ACC-09",
+      "target": "accumulator",
+      "operator": "value_delta",
+      "field": "none",
+      "delta": -1,
+      "delta2": 0,
+      "invariant": "La continuation a une valeur au moins égale à l'entrée.",
+      "rationale": "Ponction d'un sompi par mise à jour. Le montant est invisible individuellement mais cumulable par un keeper récurrent."
+    },
+    {
+      "id": "COL-01",
+      "target": "collar",
+      "operator": "payout_shift",
+      "field": "none",
+      "delta": 1,
+      "delta2": -1,
+      "invariant": "Le paiement du mineur et celui du coffre sont exacts au sompi près.",
+      "rationale": "Transfert d'un sompi du coffre vers le mineur à somme totale constante. La conservation globale tient, mais pas la répartition."
+    },
+    {
+      "id": "COL-02",
+      "target": "collar",
+      "operator": "payout_shift",
+      "field": "none",
+      "delta": 1,
+      "delta2": 0,
+      "invariant": "Mineur = collatéral du call − call payé + put payé, au sompi près.",
+      "rationale": "Le mineur s'attribue un sompi de plus, en espérant que seule une borne inférieure soit vérifiée."
+    },
+    {
+      "id": "COL-03",
+      "target": "collar",
+      "operator": "settle_early",
+      "field": "none",
+      "delta": 0,
+      "delta2": 0,
+      "invariant": "Le règlement n'est possible qu'après la durée mesurée par l'accumulateur.",
+      "rationale": "Règlement immédiat, sans aucune durée couverte, pour figer un prix spot favorable."
+    },
+    {
+      "id": "COL-04",
+      "target": "collar",
+      "operator": "settle_early",
+      "field": "none",
+      "delta": 2591999,
+      "delta2": 0,
+      "invariant": "Le règlement n'est possible qu'après la durée mesurée.",
+      "rationale": "Règlement à une unité de la maturité (sur une durée hypothétique de 30 jours). Cela teste une erreur d'inégalité stricte ou large au bord."
+    },
+    {
+      "id": "COL-05",
+      "target": "collar",
+      "operator": "continuation_terms",
+      "field": "cap_hp",
+      "delta": 1,
+      "delta2": 0,
+      "invariant": "Les termes sont immuables.",
+      "rationale": "Sous couvert d'une recharge légitime, le mineur relève le plafond d'une unité pour garder plus de hausse."
+    },
+    {
+      "id": "COL-06",
+      "target": "collar",
+      "operator": "continuation_terms",
+      "field": "put_coll",
+      "delta": -1,
+      "delta2": 0,
+      "invariant": "Les termes sont immuables ; le coffre ne verse que le collatéral du put.",
+      "rationale": "Réduire d'un sompi le collatéral du put enregistré, lors d'une recharge du call, désynchronise la comptabilité du règlement."
+    },
+    {
+      "id": "COL-07",
+      "target": "collar",
+      "operator": "liquidate_uncalled",
+      "field": "none",
+      "delta": 0,
+      "delta2": 0,
+      "invariant": "La liquidation n'est possible qu'après un appel et la fenêtre.",
+      "rationale": "Le coffre ou un keeper liquide le mineur sans préavis pour capter son collatéral."
+    },
+    {
+      "id": "COL-08",
+      "target": "collar",
+      "operator": "margin_call_covered",
+      "field": "none",
+      "delta": 2,
+      "delta2": 0,
+      "invariant": "Un appel de marge n'est possible que si le côté appelé est à découvert sur l'estimation.",
+      "rationale": "Appel abusif sur le call couvert, pour ouvrir ensuite une fenêtre de liquidation."
+    },
+    {
+      "id": "VLT-01",
+      "target": "vault",
+      "operator": "write_terms",
+      "field": "floor_hp",
+      "delta": 1,
+      "delta2": 0,
+      "invariant": "Les termes du collar sont imposés par la politique et l'accumulateur.",
+      "rationale": "Un plancher relevé d'une unité offre au mineur un put légèrement plus généreux, aux dépens des déposants."
+    },
+    {
+      "id": "VLT-02",
+      "target": "vault",
+      "operator": "write_terms",
+      "field": "window",
+      "delta": -1,
+      "delta2": 0,
+      "invariant": "Les termes sont imposés par l'accumulateur.",
+      "rationale": "Une fenêtre raccourcie d'une unité rend la moyenne plus manipulable par un mineur qui contrôle quelques blocs."
+    },
+    {
+      "id": "VLT-03",
+      "target": "vault",
+      "operator": "write_terms",
+      "field": "tenor",
+      "delta": -1,
+      "delta2": 0,
+      "invariant": "Les termes sont imposés par la politique.",
+      "rationale": "Une durée raccourcie d'une unité, peu visible, permet un règlement au moment choisi."
+    },
+    {
+      "id": "VLT-04",
+      "target": "vault",
+      "operator": "write_notional",
+      "field": "none",
+      "delta": 101,
+      "delta2": 0,
+      "invariant": "Exposition ≤ 25 % des actifs ; taille ≤ 0,9 × production prouvée.",
+      "rationale": "Notionnel gonflé de 1 %, juste au-delà des limites si l'écriture honnête est au bord."
+    },
+    {
+      "id": "VLT-05",
+      "target": "vault",
+      "operator": "write_vault_value",
+      "field": "none",
+      "delta": -1,
+      "delta2": 0,
+      "invariant": "Le coffre ne verse que le collatéral du put.",
+      "rationale": "Le coffre laisse sortir un sompi de plus que le collatéral du put, au profit du mineur."
+    },
+    {
+      "id": "VLT-06",
+      "target": "vault",
+      "operator": "write_call_bps",
+      "field": "none",
+      "delta": 3999,
+      "delta2": 0,
+      "invariant": "Collatéral du call ≥ 0,4 × revenu couvert.",
+      "rationale": "Collatéral du call à un point de base sous le minimum. Teste le bord exact de la vérification."
+    },
+    {
+      "id": "VLT-07",
+      "target": "vault",
+      "operator": "write_terms",
+      "field": "cap_hp",
+      "delta": 1,
+      "delta2": 0,
+      "invariant": "Les termes sont imposés par la politique.",
+      "rationale": "Un plafond relevé d'une unité au moment de l'écriture transfère de la hausse au mineur, avec la complicité d'un keeper."
+    }
+  ]
+}
