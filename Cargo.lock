@@ -3910,6 +3910,7 @@ name = "quorum-tests"
 version = "0.1.0"
 dependencies = [
  "futures",
+ "kaspa-addresses",
  "kaspa-consensus",
  "kaspa-consensus-core",
  "kaspa-hashes",

@@ -1,0 +1,197 @@
+pragma silverscript ^0.1.0;
+
+contract Collar(
+    byte[32] accCov,
+    byte[32] accTemplate,
+    int accPrefixLen,
+    int accSuffixLen,
+    byte[32] initMiner,
+    byte[32] initVaultCov,
+    int initNotional,
+    int initFloorHp,
+    int initCapHp,
+    int initTenor,
+    int initWindow,
+    int initW0Dt,
+    int initW0PDt,
+    int initW0HpDt,
+    int initPutColl,
+    int initCalledAt,
+    int initCalledSide
+) {
+    byte[32] miner = initMiner;
+    byte[32] vaultCov = initVaultCov;
+    int notional = initNotional;
+    int floorHp = initFloorHp;
+    int capHp = initCapHp;
+    int tenor = initTenor;
+    int window = initWindow;
+    int w0Dt = initW0Dt;
+    int w0PDt = initW0PDt;
+    int w0HpDt = initW0HpDt;
+    int putColl = initPutColl;
+    int calledAt = initCalledAt;
+    int calledSide = initCalledSide;
+
+    struct AccState {
+        int lastTs;
+        int lastWork;
+        int lastBlueScore;
+        int sumDt;
+        int sumHDt;
+        int lastH;
+        int sumPDt;
+        int sumHpDt;
+        int lastPrice;
+    }
+
+    function readAcc(int accIdx) : (int, int, int, int, int) {
+        require(accIdx >= 0);
+        require(accIdx < tx.inputs.length);
+        require(OpInputCovenantId(accIdx) == accCov);
+        AccState a = readInputStateWithTemplate(accIdx, accPrefixLen, accSuffixLen, accTemplate);
+        int elapsed = a.sumDt - w0Dt;
+        require(elapsed > 0);
+        int avgHp = (a.sumHpDt - w0HpDt) / elapsed;
+        int avgP = (a.sumPDt - w0PDt) / elapsed;
+        require(avgP > 0);
+        int spotHp = a.lastPrice * (a.lastH / 1000) / 100000;
+        return(elapsed, avgHp, avgP, spotHp, a.lastPrice);
+    }
+
+    function estimate(int elapsed, int avgHp, int avgP, int spotHp, int spotP) : (int, int) {
+        int e = elapsed;
+        if (e > tenor) {
+            e = tenor;
+        }
+        int rest = tenor - e;
+        int hp = (avgHp * e + spotHp * rest) / tenor;
+        int p = (avgP * e + spotP * rest) / tenor;
+        require(p > 0);
+        return(hp, p);
+    }
+
+    function rawLegs(int hp, int p) : (int, int) {
+        int put = 0;
+        int call = 0;
+        if (hp < floorHp) {
+            put = (floorHp - hp) * 100000000 / p * notional;
+        }
+        if (hp > capHp) {
+            call = (hp - capHp) * 100000000 / p * notional;
+        }
+        return(put, call);
+    }
+
+    function payout(int put, int call, int vaultIdx, int minerIdx) {
+        int me = this.activeInputIndex;
+        require(OpAuthOutputCount(me) == 0);
+        int callColl = tx.inputs[me].value - putColl;
+        int putPaid = put;
+        if (putPaid > putColl) {
+            putPaid = putColl;
+        }
+        int callPaid = call;
+        if (callPaid > callColl) {
+            callPaid = callColl;
+        }
+        int toMiner = callColl - callPaid + putPaid;
+        int toVault = putColl - putPaid + callPaid;
+
+        require(vaultIdx >= 0);
+        require(vaultIdx < tx.inputs.length);
+        require(OpInputCovenantId(vaultIdx) == vaultCov);
+        require(OpAuthOutputCount(vaultIdx) == 1);
+        int vo = OpAuthOutputIdx(vaultIdx, 0);
+        require(tx.outputs[vo].value == tx.inputs[vaultIdx].value + toVault);
+
+        if (toMiner > 0) {
+            byte[36] minerLock = new ScriptPubKeyP2PK(pubkey(miner));
+            require(tx.outputs[minerIdx].scriptPubKey == byte[](minerLock));
+            require(tx.outputs[minerIdx].value == toMiner);
+        }
+    }
+
+    function keep(int add, int newPutColl, int newCalledAt, int newCalledSide) {
+        int me = this.activeInputIndex;
+        require(OpAuthOutputCount(me) == 1);
+        int o = OpAuthOutputIdx(me, 0);
+        require(tx.outputs[o].value == tx.inputs[me].value + add);
+        require(newPutColl <= tx.outputs[o].value);
+        validateOutputState(o, State {
+            miner: miner,
+            vaultCov: vaultCov,
+            notional: notional,
+            floorHp: floorHp,
+            capHp: capHp,
+            tenor: tenor,
+            window: window,
+            w0Dt: w0Dt,
+            w0PDt: w0PDt,
+            w0HpDt: w0HpDt,
+            putColl: newPutColl,
+            calledAt: newCalledAt,
+            calledSide: newCalledSide
+        });
+    }
+
+    function shortfall(int side, int put, int call) : (bool) {
+        int callColl = tx.inputs[this.activeInputIndex].value - putColl;
+        require(side == 1 || side == 2);
+        bool isShort = call > callColl;
+        if (side == 1) {
+            isShort = put > putColl;
+        }
+        return(isShort);
+    }
+
+    entry settle(int accIdx, int vaultIdx, int minerIdx) {
+        (int elapsed, int avgHp, int avgP, int spotHp, int spotP) = readAcc(accIdx);
+        require(elapsed >= tenor);
+        (int put, int call) = rawLegs(avgHp, avgP);
+        payout(put, call, vaultIdx, minerIdx);
+    }
+
+    entry marginCall(int accIdx, int side) {
+        require(calledSide == 0);
+        (int elapsed, int avgHp, int avgP, int spotHp, int spotP) = readAcc(accIdx);
+        require(elapsed < tenor);
+        (int hp, int p) = estimate(elapsed, avgHp, avgP, spotHp, spotP);
+        (int put, int call) = rawLegs(hp, p);
+        (bool isShort) = shortfall(side, put, call);
+        require(isShort);
+        keep(0, putColl, elapsed, side);
+    }
+
+    entry clear(int accIdx) {
+        require(calledSide > 0);
+        (int elapsed, int avgHp, int avgP, int spotHp, int spotP) = readAcc(accIdx);
+        (int hp, int p) = estimate(elapsed, avgHp, avgP, spotHp, spotP);
+        (int put, int call) = rawLegs(hp, p);
+        (bool isShort) = shortfall(calledSide, put, call);
+        require(!isShort);
+        keep(0, putColl, 0, 0);
+    }
+
+    entry liquidate(int accIdx, int vaultIdx, int minerIdx) {
+        require(calledSide > 0);
+        (int elapsed, int avgHp, int avgP, int spotHp, int spotP) = readAcc(accIdx);
+        require(elapsed < tenor);
+        require(elapsed >= calledAt + window);
+        (int hp, int p) = estimate(elapsed, avgHp, avgP, spotHp, spotP);
+        (int put, int call) = rawLegs(hp, p);
+        (bool isShort) = shortfall(calledSide, put, call);
+        require(isShort);
+        payout(put, call, vaultIdx, minerIdx);
+    }
+
+    entry topUpPut(int add) {
+        require(add > 0);
+        keep(add, putColl + add, calledAt, calledSide);
+    }
+
+    entry topUpCall(int add) {
+        require(add > 0);
+        keep(add, putColl, calledAt, calledSide);
+    }
+}

@@ -38,13 +38,22 @@ Every case is validated by the node mempool path and then inside a block (TestCo
 
 Run: `cargo test --release -p quorum-tests --test accumulator`
 
-### 3. Price agent and signed feed (`agents/`, Python, 32 tests)
+### 3. Collar covenant (`contracts/collar.sil`)
+One covenant per miner position holds both legs: the vault's put collateral and the miner's call collateral.
+- **Own average.** At writing, the collar records the accumulator sums `Σ dt`, `Σ price·dt`, `Σ price·H·dt`. Its average hashprice and price are taken over its own period only, so a late entrant cannot buy into a month whose average is already known.
+- **Expiry.** The collar can be settled once the accumulator has covered `tenor` units since the writing (30 days on the network).
+- **Settlement without the loser's signature.** Anyone can call `settle`. The script reads the accumulator (pinned by covenant ID and template hash), computes `put = notional × (floor − avgHp) / avgPrice` and `call = notional × (avgHp − cap) / avgPrice` in KAS, caps each at its collateral, pays the miner by P2PK and returns the rest to the vault covenant, and ends the covenant.
+- **Margin call on the running average.** The due is estimated as `(elapsed × running average + remaining × spot) / tenor`. If either side's estimated due exceeds its collateral, anyone can call it. The called side has `window` units to top up. After the window, `liquidate` settles early on the estimate. `clear` lifts the call once the collateral covers the estimate again.
+
+Tests (`tests/collar.rs`, 9 tests, TestConsensus): put paid to the miner, call paid to the vault, collateral returned inside the collar. Refused: settlement before expiry; one sompi too many to the miner or the vault, or kept by the keeper; a collar recreated at settlement; an accumulator from another covenant; a margin call on a covered side; liquidation inside the window or after a top-up; lifting a call without a top-up. Two collars written at different times settle on their own periods, and B cannot be settled on A's numbers. A day-by-day sweep shows settlement refused on days 1 to 29 and accepted from day 30. 121 hostile mutants of an honest settlement are all refused.
+
+### 4. Price agent and signed feed (`agents/`, Python, 32 tests)
 - `data.py`: re-downloads KAS/USDT daily closes (Gate.io) and the network hashrate (api.kaspa.org).
 - `pricing.py`: computes `H` from emission and hashrate (matches the node's 1.9445 KAS block reward to 0.5 %), the regime (ASIC wave if hashrate +25 % in 30 days), and the cap that gives the vault a 1 %/month expected gain. The cap is computed on the history and on a jump-diffusion model, and **the lowest of the two is published**. Losses are counted in KAS at the average settlement price. On 27 Nov: floor 80 %, cap 115.4 % (history) vs 126.4 % (model). On the history the put never needed more than 0.28 × H of collateral in calm windows and 0.32 × H in wave windows, against 0.6 × H posted.
 - `qrm1.py`, `bip340.py`: our oracle envelope `QRM1` (not to be confused with the official KCC-1 standard) and a pure-Python BIP340 checked against the official test vector.
 - `oracle_service.py`: the single signed price source, with a median over three venues, a refusal on divergence, and the same circuit breaker as the contract (20 % per hour).
 
-### 4. TN10 (`crates/quorum-tx`, `crates/quorum-keeper`)
+### 5. TN10 (`crates/quorum-tx`, `crates/quorum-keeper`)
 A Rust transaction layer over wRPC (network id checked before every send, mainnet addresses refused, every transaction logged to `out/testnet_txids.json`), a covenant deployer and a keeper that builds the witness from node RPC and refreshes the accumulator.
 
 Transactions (all in `out/testnet_txids.json`, each with its explorer link; abandoned ones carry a `note`):
@@ -61,7 +70,7 @@ Five earlier covenant deployments in that file were abandoned, each with its rea
 
 - Single price source (jury decision at 14:00): the 5-of-7 oracle quorum, the bond, the second quorum and the oracle fees are out of scope. See `docs/DECISIONS.md`.
 - The accumulator reads the hashrate of the network it runs on. TN10's hashrate is not Kaspa mainnet's.
-- Not built yet: the collar contracts (put and call on the accumulator), the senior/junior vault, the coinbase router, the advisor and supervisor agents, the paid MCP server. The risk model and the backtests exist as design notes and as the price agent above.
+- Not built yet: the senior/junior vault with KCC-20 shares, the coinbase router, the advisor and supervisor agents, the keyless MCP server, the collar on TN10. The risk model and the backtests exist as design notes and as the price agent above.
 - Data: one ASIC wave in the history; the 5 % cost of hashrate rental used in the manipulation analysis is an assumption.
 - The AI never holds a key and never spends. Nothing in this repository gives an agent signing authority.
 - The time-weighted price sums use the price signed at each refresh for the whole interval since the previous one, so a keeper that only refreshes at chosen moments can tilt the average. Anyone can refresh, and frequent refreshes bound the effect; it is not tested yet.
@@ -82,9 +91,9 @@ Our miners would vote the price (in the KSD design) and also buy protection, so 
 ## Layout
 
 ```
-contracts/    accumulator.sil
+contracts/    accumulator.sil, collar.sil
 crates/       quorum-tx (wRPC, witness builder, fund), quorum-keeper (deploy, refresh)
-tests/        TestConsensus tests for the accumulator
+tests/        TestConsensus tests for the accumulator and the collar
 agents/       data, price agent, QRM1, signed price source (pytest)
 interfaces/   QRM1 reference vector
 data/         market data downloaded on 28 Nov

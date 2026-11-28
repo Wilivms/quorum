@@ -5,8 +5,6 @@ use quorum_tests::*;
 use quorum_tx::witness;
 use silverscript_abi::ArtifactValue;
 
-const START: AccState = AccState { ts: 0, work: 0, blue_score: 0, sum_dt: 0, sum_h_dt: 0, last_h: 0, sum_p_dt: 0, sum_hp_dt: 0, last_price: 0 };
-const PRICE: i64 = 2_586_000;
 
 #[tokio::test]
 async fn chain_shape_and_witness_matches_consensus() {
@@ -36,90 +34,6 @@ fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-struct Env {
-    consensus: kaspa_consensus::consensus::test_consensus::TestConsensus,
-    tip: kaspa_hashes::Hash,
-    next_id: u64,
-    outpoint: TransactionOutpoint,
-    state: AccState,
-    value: u64,
-}
-
-async fn env(blocks: u64) -> Env {
-    env_with(blocks, None).await
-}
-
-async fn env_with(blocks: u64, finality: Option<u64>) -> Env {
-    let acc = acc_at(&START);
-    let outpoint = TransactionOutpoint::new(TransactionId::from_bytes([9; 32]), 0);
-    let entry = UtxoEntry::new(1_000_000_000, script_public_key_of(&acc), 0, false, Some(kaspa_hashes::Hash::from_bytes(COV)));
-    let initial = vec![(outpoint, entry), (funder_outpoint(), funder_entry())];
-    let config = config_with(&initial, finality);
-    let consensus = start(&config, &initial);
-    let mut tip = config.genesis.hash;
-    for i in 1..=blocks {
-        let h = i.into();
-        consensus.add_empty_utxo_valid_block_with_parents(h, vec![tip]).await.unwrap();
-        tip = h;
-    }
-    Env { consensus, tip, next_id: blocks + 1, outpoint, state: START, value: 1_000_000_000 }
-}
-
-fn subsidy_of(w: &witness::Witness) -> i64 {
-    i64::from_le_bytes(w.payload[8..16].try_into().unwrap())
-}
-
-fn work_of(w: &witness::Witness) -> i64 {
-    let mut v = 0i64;
-    for b in &w.work_hi {
-        v = v * 256 + *b as i64;
-    }
-    v
-}
-
-impl Env {
-    fn witness(&self, block: u64) -> witness::Witness {
-        witness::build(&chain_block(&self.consensus, block.into()), 0, LO_BYTES as usize)
-    }
-
-    fn tx_for(&self, w: &witness::Witness, claimed: Option<AccState>, value_out: u64) -> kaspa_consensus_core::tx::Transaction {
-        self.tx_with_price(w, claimed, value_out, &PriceBatch::honest(PRICE, w.ts as i64))
-    }
-
-    fn tx_with_price(&self, w: &witness::Witness, claimed: Option<AccState>, value_out: u64, p: &PriceBatch) -> kaspa_consensus_core::tx::Transaction {
-        let next = claimed.unwrap_or_else(|| expected_next(&self.state, w, subsidy_of(w), work_of(w), p.price));
-        refresh_tx(self.outpoint, &self.state, &next, w, p, self.value, value_out)
-    }
-
-    fn mempool(&self, tx: &kaspa_consensus_core::tx::Transaction) -> Result<(), String> {
-        use kaspa_consensus_core::api::args::TransactionValidationArgs;
-        let mut m = kaspa_consensus_core::tx::MutableTransaction::from_tx(tx.clone());
-        self.consensus.validate_mempool_transaction(&mut m, &TransactionValidationArgs::default()).map_err(|e| e.to_string())
-    }
-
-    async fn mine(&mut self, txs: Vec<kaspa_consensus_core::tx::Transaction>) -> Result<BlockStatus, String> {
-        let h = self.next_id.into();
-        self.next_id += 1;
-        let tip = self.tip;
-        let built = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.consensus.add_utxo_valid_block_with_parents(h, vec![tip], txs)))
-            .map_err(|p| p.downcast_ref::<String>().cloned().or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default())?;
-        let st = built.await.map_err(|e| e.to_string())?;
-        if matches!(st, BlockStatus::StatusUTXOValid) {
-            self.tip = h;
-        }
-        Ok(st)
-    }
-
-    async fn accept(&mut self, w: &witness::Witness) {
-        let tx = self.tx_for(w, None, self.value);
-        self.mempool(&tx).expect("mempool");
-        let st = self.mine(vec![tx.clone()]).await.expect("block");
-        assert!(matches!(st, BlockStatus::StatusUTXOValid), "{st:?}");
-        self.state = expected_next(&self.state, w, subsidy_of(w), work_of(w), PRICE);
-        self.outpoint = TransactionOutpoint::new(tx.id(), 0);
-    }
-}
-
 #[tokio::test]
 async fn honest_refreshes_are_accepted_and_the_state_follows_the_chain() {
     let mut e = env(8).await;
@@ -132,24 +46,6 @@ async fn honest_refreshes_are_accepted_and_the_state_follows_the_chain() {
     assert!(dt > 0 && e.state.sum_dt == dt && e.state.last_h > 0, "{:?}", e.state);
     assert_eq!(e.state.sum_p_dt, PRICE * dt);
     assert!(e.state.sum_hp_dt > 0, "{:?}", e.state);
-}
-
-async fn refused(e: &mut Env, tx: kaspa_consensus_core::tx::Transaction, what: &str) {
-    match e.mempool(&tx) {
-        Ok(()) => panic!("{what} : accepté par le mempool"),
-        Err(m) => assert!(m.contains("signature script") || m.contains("ovenant"), "{what} : refusé par le mempool pour une autre raison : {m}"),
-    }
-    match e.mine(vec![tx]).await {
-        Err(reason) => assert!(reason.contains("SignatureInvalid") || reason.contains("Covenant"), "{what} : refusé pour une raison inattendue : {reason}"),
-        Ok(st) => assert!(!matches!(st, BlockStatus::StatusUTXOValid), "{what} : accepté dans un bloc ({st:?})"),
-    }
-}
-
-async fn primed() -> Env {
-    let mut e = env(10).await;
-    let w = e.witness(3);
-    e.accept(&w).await;
-    e
 }
 
 #[tokio::test]

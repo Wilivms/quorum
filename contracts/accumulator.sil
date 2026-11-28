@@ -112,9 +112,9 @@ contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt,
         }
 
         require(OpAuthOutputCount(this.activeInputIndex) == 1);
-        require(OpAuthOutputIdx(this.activeInputIndex, 0) == 0);
-        require(tx.outputs[0].value >= tx.inputs[this.activeInputIndex].value);
-        validateOutputState(0, State {
+        int o = OpAuthOutputIdx(this.activeInputIndex, 0);
+        require(tx.outputs[o].value >= tx.inputs[this.activeInputIndex].value);
+        validateOutputState(o, State {
             lastTs: ts,
             lastWork: work,
             lastBlueScore: blueScore,
@@ -124,6 +124,23 @@ contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt,
             sumPDt: newSumPDt,
             sumHpDt: newSumHpDt,
             lastPrice: price
+        });
+    }
+
+    entry observe() {
+        require(OpAuthOutputCount(this.activeInputIndex) == 1);
+        int o = OpAuthOutputIdx(this.activeInputIndex, 0);
+        require(tx.outputs[o].value >= tx.inputs[this.activeInputIndex].value);
+        validateOutputState(o, State {
+            lastTs: lastTs,
+            lastWork: lastWork,
+            lastBlueScore: lastBlueScore,
+            sumDt: sumDt,
+            sumHDt: sumHDt,
+            lastH: lastH,
+            sumPDt: sumPDt,
+            sumHpDt: sumHpDt,
+            lastPrice: lastPrice
         });
     }
 }

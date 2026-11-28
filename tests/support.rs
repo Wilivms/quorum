@@ -299,3 +299,345 @@ pub fn refresh_sigscript(prev: &AccState, w: &Witness, p: &PriceBatch) -> Vec<u8
     sig.extend(push_data(&bytecode(&acc_in)));
     sig
 }
+
+use kaspa_consensus_core::blockstatus::BlockStatus;
+use kaspa_consensus_core::tx::TransactionId;
+use quorum_tx::witness;
+
+pub const START: AccState = AccState { ts: 0, work: 0, blue_score: 0, sum_dt: 0, sum_h_dt: 0, last_h: 0, sum_p_dt: 0, sum_hp_dt: 0, last_price: 0 };
+pub const PRICE: i64 = 2_586_000;
+
+pub struct Env {
+    pub consensus: kaspa_consensus::consensus::test_consensus::TestConsensus,
+    pub tip: kaspa_hashes::Hash,
+    pub next_id: u64,
+    pub outpoint: TransactionOutpoint,
+    pub state: AccState,
+    pub value: u64,
+    pub funder: TransactionOutpoint,
+    pub funder_value: u64,
+}
+
+pub async fn env(blocks: u64) -> Env {
+    env_with(blocks, None).await
+}
+
+pub async fn env_with(blocks: u64, finality: Option<u64>) -> Env {
+    env_extra(blocks, finality, vec![]).await
+}
+
+pub async fn env_extra(blocks: u64, finality: Option<u64>, extra: Vec<(TransactionOutpoint, UtxoEntry)>) -> Env {
+    let acc = acc_at(&START);
+    let outpoint = TransactionOutpoint::new(TransactionId::from_bytes([9; 32]), 0);
+    let entry = UtxoEntry::new(1_000_000_000, script_public_key_of(&acc), 0, false, Some(kaspa_hashes::Hash::from_bytes(COV)));
+    let mut initial = vec![(outpoint, entry), (funder_outpoint(), funder_entry())];
+    initial.extend(extra);
+    let config = config_with(&initial, finality);
+    let consensus = start(&config, &initial);
+    let mut tip = config.genesis.hash;
+    for i in 1..=blocks {
+        let h = i.into();
+        consensus.add_empty_utxo_valid_block_with_parents(h, vec![tip]).await.unwrap();
+        tip = h;
+    }
+    Env { consensus, tip, next_id: blocks + 1, outpoint, state: START, value: 1_000_000_000, funder: funder_outpoint(), funder_value: FUNDER_VALUE }
+}
+
+pub fn subsidy_of(w: &witness::Witness) -> i64 {
+    i64::from_le_bytes(w.payload[8..16].try_into().unwrap())
+}
+
+pub fn work_of(w: &witness::Witness) -> i64 {
+    let mut v = 0i64;
+    for b in &w.work_hi {
+        v = v * 256 + *b as i64;
+    }
+    v
+}
+
+impl Env {
+    pub fn witness(&self, block: u64) -> witness::Witness {
+        witness::build(&chain_block(&self.consensus, block.into()), 0, LO_BYTES as usize)
+    }
+
+    pub fn tx_for(&self, w: &witness::Witness, claimed: Option<AccState>, value_out: u64) -> kaspa_consensus_core::tx::Transaction {
+        self.tx_with_price(w, claimed, value_out, &PriceBatch::honest(PRICE, w.ts as i64))
+    }
+
+    pub fn tx_with_price(&self, w: &witness::Witness, claimed: Option<AccState>, value_out: u64, p: &PriceBatch) -> kaspa_consensus_core::tx::Transaction {
+        let next = claimed.unwrap_or_else(|| expected_next(&self.state, w, subsidy_of(w), work_of(w), p.price));
+        refresh_tx(self.outpoint, &self.state, &next, w, p, self.value, value_out)
+    }
+
+    pub fn mempool(&self, tx: &kaspa_consensus_core::tx::Transaction) -> Result<(), String> {
+        use kaspa_consensus_core::api::args::TransactionValidationArgs;
+        let mut m = kaspa_consensus_core::tx::MutableTransaction::from_tx(tx.clone());
+        self.consensus.validate_mempool_transaction(&mut m, &TransactionValidationArgs::default()).map_err(|e| e.to_string())
+    }
+
+    pub async fn mine(&mut self, txs: Vec<kaspa_consensus_core::tx::Transaction>) -> Result<BlockStatus, String> {
+        let h = self.next_id.into();
+        self.next_id += 1;
+        let tip = self.tip;
+        let built = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.consensus.add_utxo_valid_block_with_parents(h, vec![tip], txs)))
+            .map_err(|p| p.downcast_ref::<String>().cloned().or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default())?;
+        let st = built.await.map_err(|e| e.to_string())?;
+        if matches!(st, BlockStatus::StatusUTXOValid) {
+            self.tip = h;
+        }
+        Ok(st)
+    }
+
+    pub async fn accept(&mut self, w: &witness::Witness) {
+        self.accept_price(w, PRICE).await;
+    }
+
+    pub async fn accept_price(&mut self, w: &witness::Witness, price: i64) {
+        let tx = self.tx_with_price(w, None, self.value, &PriceBatch::honest(price, w.ts as i64));
+        self.mempool(&tx).expect("mempool");
+        let st = self.mine(vec![tx.clone()]).await.expect("block");
+        assert!(matches!(st, BlockStatus::StatusUTXOValid), "{st:?}");
+        self.state = expected_next(&self.state, w, subsidy_of(w), work_of(w), price);
+        self.outpoint = TransactionOutpoint::new(tx.id(), 0);
+    }
+
+}
+
+pub async fn refused(e: &mut Env, tx: kaspa_consensus_core::tx::Transaction, what: &str) {
+    match e.mempool(&tx) {
+        Ok(()) => panic!("{what} : accepté par le mempool"),
+        Err(m) => assert!(m.contains("signature script") || m.contains("ovenant"), "{what} : refusé par le mempool pour une autre raison : {m}"),
+    }
+    match e.mine(vec![tx]).await {
+        Err(reason) => assert!(reason.contains("SignatureInvalid") || reason.contains("Covenant"), "{what} : refusé pour une raison inattendue : {reason}"),
+        Ok(st) => assert!(!matches!(st, BlockStatus::StatusUTXOValid), "{what} : accepté dans un bloc ({st:?})"),
+    }
+}
+
+pub async fn primed() -> Env {
+    let mut e = env(10).await;
+    let w = e.witness(3);
+    e.accept(&w).await;
+    e
+}
+
+
+pub const COLLAR_SOURCE: &str = include_str!("../contracts/collar.sil");
+pub const VAULT_COV: [u8; 32] = [6; 32];
+pub const VAULT_STUB_SOURCE: &str = "pragma silverscript ^0.1.0;\ncontract VaultStub() {\n    entry receive() {\n        require(OpAuthOutputCount(this.activeInputIndex) == 1);\n        int o = OpAuthOutputIdx(this.activeInputIndex, 0);\n        require(tx.outputs[o].scriptPubKey == tx.inputs[this.activeInputIndex].scriptPubKey);\n    }\n}\n";
+
+pub fn miner_key() -> secp256k1::Keypair {
+    secp256k1::Keypair::from_seckey_slice(secp256k1::SECP256K1, &[42; 32]).unwrap()
+}
+
+pub fn miner_xonly() -> [u8; 32] {
+    miner_key().x_only_public_key().0.serialize()
+}
+
+pub fn template_parts(a: &SilAbiArtifact) -> ([u8; 32], i64, i64) {
+    let c = a.contracts.values().next().unwrap();
+    let span = &c.compiled.state_span;
+    let total = c.compiled.bytecode.len();
+    (c.compiled.template_hash, span.offset as i64, (total - span.offset - span.len) as i64)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Terms {
+    pub notional: i64,
+    pub floor_hp: i64,
+    pub cap_hp: i64,
+    pub tenor: i64,
+    pub window: i64,
+    pub w0_dt: i64,
+    pub w0_p_dt: i64,
+    pub w0_hp_dt: i64,
+    pub put_coll: i64,
+    pub called_at: i64,
+    pub called_side: i64,
+}
+
+impl Terms {
+    pub fn written_at(acc: &AccState, notional: i64, floor_hp: i64, cap_hp: i64, tenor: i64, put_coll: i64) -> Self {
+        Terms {
+            notional,
+            floor_hp,
+            cap_hp,
+            tenor,
+            window: 2,
+            w0_dt: acc.sum_dt,
+            w0_p_dt: acc.sum_p_dt,
+            w0_hp_dt: acc.sum_hp_dt,
+            put_coll,
+            called_at: 0,
+            called_side: 0,
+        }
+    }
+}
+
+pub fn collar_args(t: &Terms) -> Vec<ArtifactValue> {
+    let (tpl, pre, suf) = template_parts(&acc_at(&START));
+    let mut v = vec![
+        ArtifactValue::Bytes(COV.to_vec()),
+        ArtifactValue::Bytes(tpl.to_vec()),
+        ArtifactValue::Int(pre),
+        ArtifactValue::Int(suf),
+        ArtifactValue::Bytes(miner_xonly().to_vec()),
+        ArtifactValue::Bytes(VAULT_COV.to_vec()),
+    ];
+    v.extend(
+        [t.notional, t.floor_hp, t.cap_hp, t.tenor, t.window, t.w0_dt, t.w0_p_dt, t.w0_hp_dt, t.put_coll, t.called_at, t.called_side]
+            .into_iter()
+            .map(ArtifactValue::Int),
+    );
+    v
+}
+
+pub fn collar_at(t: &Terms) -> SilAbiArtifact {
+    compile(COLLAR_SOURCE, &collar_args(t))
+}
+
+pub fn vault_stub() -> SilAbiArtifact {
+    compile(VAULT_STUB_SOURCE, &[])
+}
+
+pub fn spk_with_redeem(a: &SilAbiArtifact, entry: &str, args: &[ArtifactValue]) -> Vec<u8> {
+    let mut sig = sigscript(a, entry, args);
+    sig.extend(push_data(&bytecode(a)));
+    sig
+}
+
+pub fn avg(acc: &AccState, t: &Terms) -> (i64, i64, i64) {
+    let elapsed = acc.sum_dt - t.w0_dt;
+    ((acc.sum_hp_dt - t.w0_hp_dt) / elapsed, (acc.sum_p_dt - t.w0_p_dt) / elapsed, elapsed)
+}
+
+pub fn spot_hp(acc: &AccState) -> i64 {
+    acc.last_price * (acc.last_h / 1000) / 100_000
+}
+
+pub fn raw_legs(t: &Terms, hp: i64, p: i64) -> (i64, i64) {
+    let put = if hp < t.floor_hp { (t.floor_hp - hp) * 100_000_000 / p * t.notional } else { 0 };
+    let call = if hp > t.cap_hp { (hp - t.cap_hp) * 100_000_000 / p * t.notional } else { 0 };
+    (put, call)
+}
+
+pub fn estimate(t: &Terms, acc: &AccState) -> (i64, i64) {
+    let (avg_hp, avg_p, elapsed) = avg(acc, t);
+    let e = elapsed.min(t.tenor);
+    let rest = t.tenor - e;
+    ((avg_hp * e + spot_hp(acc) * rest) / t.tenor, (avg_p * e + acc.last_price * rest) / t.tenor)
+}
+
+pub fn split(t: &Terms, value: i64, put: i64, call: i64) -> (i64, i64) {
+    let call_coll = value - t.put_coll;
+    let put_paid = put.min(t.put_coll);
+    let call_paid = call.min(call_coll);
+    (call_coll - call_paid + put_paid, t.put_coll - put_paid + call_paid)
+}
+
+pub fn observe_sigscript(acc: &AccState) -> Vec<u8> {
+    spk_with_redeem(&acc_at(acc), "observe", &[])
+}
+
+pub struct CollarUtxo {
+    pub cov: Hash,
+    pub outpoint: TransactionOutpoint,
+    pub terms: Terms,
+    pub value: u64,
+}
+
+pub struct VaultUtxo {
+    pub outpoint: TransactionOutpoint,
+    pub value: u64,
+}
+
+pub fn collar_entry(c: &CollarUtxo) -> UtxoEntry {
+    UtxoEntry::new(c.value, script_public_key_of(&collar_at(&c.terms)), 0, false, Some(c.cov))
+}
+
+pub fn vault_entry(v: &VaultUtxo) -> UtxoEntry {
+    UtxoEntry::new(v.value, script_public_key_of(&vault_stub()), 0, false, Some(Hash::from_bytes(VAULT_COV)))
+}
+
+pub fn miner_output(value: u64) -> TransactionOutput {
+    let pk = kaspa_txscript::pay_to_address_script(&kaspa_addresses::Address::new(
+        kaspa_addresses::Prefix::Testnet,
+        kaspa_addresses::Version::PubKey,
+        &miner_xonly(),
+    ));
+    TransactionOutput::new(value, pk)
+}
+
+pub fn build(inputs: Vec<(TransactionOutpoint, Vec<u8>, u16)>, entries: Vec<UtxoEntry>, outputs: Vec<TransactionOutput>) -> Transaction {
+    let ins = inputs
+        .into_iter()
+        .map(|(o, sig, budget)| TransactionInput::new_with_mass(o, sig, 0, ComputeCommit::ComputeBudget(budget.into())))
+        .collect();
+    let mut tx = Transaction::new(1, ins, outputs, 0, SUBNETWORK_ID_NATIVE, 0, vec![]);
+    commit_storage_mass(&mut tx, entries);
+    tx.finalize();
+    tx
+}
+
+pub fn acc_continuation(acc: &AccState, value: u64, authorizing: u16) -> TransactionOutput {
+    TransactionOutput::with_covenant(value, script_public_key_of(&acc_at(acc)), Some(CovenantBinding::new(authorizing, Hash::from_bytes(COV))))
+}
+
+pub fn vault_continuation(value: u64, authorizing: u16) -> TransactionOutput {
+    TransactionOutput::with_covenant(value, script_public_key_of(&vault_stub()), Some(CovenantBinding::new(authorizing, Hash::from_bytes(VAULT_COV))))
+}
+
+pub fn collar_continuation(t: &Terms, value: u64, authorizing: u16, cov: Hash) -> TransactionOutput {
+    TransactionOutput::with_covenant(value, script_public_key_of(&collar_at(t)), Some(CovenantBinding::new(authorizing, cov)))
+}
+
+pub fn anyone() -> ScriptPublicKey {
+    ScriptPublicKey::from_vec(0, vec![0x51])
+}
+
+pub async fn write_collar(e: &mut Env, terms: Terms, value: u64) -> CollarUtxo {
+    use kaspa_consensus_core::hashing::covenant_id::covenant_id;
+    let mut out = TransactionOutput::new(value, script_public_key_of(&collar_at(&terms)));
+    let cov = covenant_id(e.funder, std::iter::once((0u32, &out)));
+    out.covenant = Some(CovenantBinding::new(0, cov));
+    let change = TransactionOutput::new(e.funder_value - value, anyone());
+    let tx = build(vec![(e.funder, vec![], 1)], vec![UtxoEntry::new(e.funder_value, anyone(), 0, false, None)], vec![out, change]);
+    e.mempool(&tx).expect("création du collar");
+    let st = e.mine(vec![tx.clone()]).await.expect("bloc");
+    assert!(matches!(st, BlockStatus::StatusUTXOValid));
+    e.funder = TransactionOutpoint::new(tx.id(), 1);
+    e.funder_value -= value;
+    CollarUtxo { cov, outpoint: TransactionOutpoint::new(tx.id(), 0), terms, value }
+}
+
+pub fn settle_tx(e: &Env, c: &CollarUtxo, v: &VaultUtxo, entry: &str, to_miner: i64, to_vault: i64) -> Transaction {
+    let mut outputs = vec![acc_continuation(&e.state, e.value, 0), vault_continuation(v.value + to_vault as u64, 2)];
+    if to_miner > 0 {
+        outputs.push(miner_output(to_miner as u64));
+    }
+    let args = vec![ArtifactValue::Int(0), ArtifactValue::Int(2), ArtifactValue::Int(2)];
+    build(
+        vec![
+            (e.outpoint, observe_sigscript(&e.state), 50),
+            (c.outpoint, spk_with_redeem(&collar_at(&c.terms), entry, &args), 200),
+            (v.outpoint, spk_with_redeem(&vault_stub(), "receive", &[]), 10),
+        ],
+        vec![acc_entry(&e.state, e.value), collar_entry(c), vault_entry(v)],
+        outputs,
+    )
+}
+
+pub fn collar_keep_tx(e: &Env, c: &CollarUtxo, entry: &str, args: Vec<ArtifactValue>, next: &Terms, add: u64) -> Transaction {
+    let mut inputs = vec![
+        (e.outpoint, observe_sigscript(&e.state), 50),
+        (c.outpoint, spk_with_redeem(&collar_at(&c.terms), entry, &args), 200),
+    ];
+    let mut entries = vec![acc_entry(&e.state, e.value), collar_entry(c)];
+    let mut outputs = vec![acc_continuation(&e.state, e.value, 0), collar_continuation(next, c.value + add, 1, c.cov)];
+    if add > 0 {
+        inputs.push((e.funder, vec![], 1));
+        entries.push(UtxoEntry::new(e.funder_value, anyone(), 0, false, None));
+        outputs.push(TransactionOutput::new(e.funder_value - add, anyone()));
+    }
+    build(inputs, entries, outputs)
+}
