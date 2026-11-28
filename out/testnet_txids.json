@@ -28,5 +28,35 @@
     "purpose": "relevé de l'accumulateur au bloc 8b49b72659ee673de09d123bc06913e5ef4051fd88777413a0e7b2a647c54369 (blue_score 623704575)",
     "amount_sompi": 990000000,
     "explorer": "https://explorer-tn10.kaspa.org/txs/4d977078cb294c54e6594ecf4b282f00d3d141bd11da6b9e85837793b2b7cf34"
+  },
+  {
+    "txid": "1d454d0c6f40f3f228ceef848a81bbc58c4e5f476f139bc9aada10212f332a78",
+    "purpose": "création du covenant accumulateur (genèse, 10 KAS)",
+    "amount_sompi": 1000000000,
+    "explorer": "https://explorer-tn10.kaspa.org/txs/1d454d0c6f40f3f228ceef848a81bbc58c4e5f476f139bc9aada10212f332a78"
+  },
+  {
+    "txid": "2cafc798c8441c773db5601c09b4d60a4957b0f52048caa37a855eb4c8439052",
+    "purpose": "relevé de l'accumulateur au bloc 8dcb01021b98f7ef474df07ad82c3ec100771ecac61b2ead5c2da1066cd9cbb3 (blue_score 623706141)",
+    "amount_sompi": 990000000,
+    "explorer": "https://explorer-tn10.kaspa.org/txs/2cafc798c8441c773db5601c09b4d60a4957b0f52048caa37a855eb4c8439052"
+  },
+  {
+    "txid": "d38e730e4f0961fed20f9317d0913dd60c1214ceb89b8e8fc664ffc009539d02",
+    "purpose": "création du covenant accumulateur (genèse, 10 KAS)",
+    "amount_sompi": 1000000000,
+    "explorer": "https://explorer-tn10.kaspa.org/txs/d38e730e4f0961fed20f9317d0913dd60c1214ceb89b8e8fc664ffc009539d02"
+  },
+  {
+    "txid": "3b00589659cff04360fbceb0a2be36b1bfb3bfe75d2162d26fc568600fba5af1",
+    "purpose": "relevé de l'accumulateur au bloc 166f58e14c23823fc7adff7be9821178bb7cd76c74f565e66b1941d1580d9b61 (blue_score 623707215)",
+    "amount_sompi": 990000000,
+    "explorer": "https://explorer-tn10.kaspa.org/txs/3b00589659cff04360fbceb0a2be36b1bfb3bfe75d2162d26fc568600fba5af1"
+  },
+  {
+    "txid": "026a9ec2a76e294a98c7c1efca44e00c4b3111a51e48628166d2b774f3121e71",
+    "purpose": "relevé de l'accumulateur au bloc cce354dba91f11147518174d774a1edc387cd53eaed70e76f26abae66576a626 (blue_score 623708165)",
+    "amount_sompi": 980000000,
+    "explorer": "https://explorer-tn10.kaspa.org/txs/026a9ec2a76e294a98c7c1efca44e00c4b3111a51e48628166d2b774f3121e71"
   }
 ]
