@@ -5,7 +5,7 @@ The part built and tested today is the trust-minimised core: a covenant accumula
 
 ## Built today / Next
 
-**Built today, tested in real consensus (TestConsensus, 44 Rust tests, 2 189 hostile mutants refused) and live on TN10:**
+**Built today, tested in real consensus (TestConsensus, 47 Rust tests including 3 proptest properties, 2 189 hostile mutants and 24 AI red-team attacks refused) and live on TN10:**
 - Accumulator covenant: hashrate and subsidy read from the KIP-21 sequencing commitment, circuit breaker, work-rate checkpoints. The price is a signed time-weighted average (TWAP) over exactly the interval since the previous refresh, so the keeper's choice of moments no longer moves the average (a strategy that tilted the old rule by −2.1 % now moves it by 0).
 - Collar covenant: put and call on the accumulator, each contract averaging over its own period, margin call on the running average, settlement without the loser's signature.
 - Vault in two tranches (junior absorbs losses first; exposure ≤ 25 %; junior ≥ 25 %), qSEN/qJUN shares with the KCC-20 state layout, pause on a hashrate jump, size capped by proven production.
@@ -21,7 +21,7 @@ The part built and tested today is the trust-minimised core: a covenant accumula
 - ZK proof of past production and accumulator bootstrap.
 - Community-funded junior tranche.
 - KCC-20 option series.
-- proptest, replay of the 44 months.
+- Replay of the 44 months of data in consensus (contract and price agent giving the same settlement every month).
 
 ## The idea
 
@@ -158,6 +158,12 @@ Ten earlier covenant deployments in that file were abandoned or replaced, each w
 The contract is parameterised at construction (`loBytes`, `msPerUnit`, `k100`, `jumpWindow`, `cpPeriod`):
 - TN10 uses `loBytes=2`, a 1 kH/s unit, `k100=1318359`, a 10-minute checkpoint period and a 180-second tenor for the demo;
 - mainnet would use `loBytes=7`, a 100 TH/s unit, `k100=119904`, 3 days and 30 days, values no TN10 transaction has exercised.
+
+### 8. Property tests (`tests/properties.rs`, proptest)
+Run at the script-engine level, with random states (64 cases per property):
+- **Collar settlement matches the model**: for random averages, prices, floors, caps, notionals and collateral, the exact settlement is accepted, miner + vault = collar value to the sompi, and the same settlement shifted by a random amount (including ±1 sompi) is refused.
+- **No settlement before the tenor**, for any covered time below it.
+- **The vault accepts a write exactly when its rules allow it**: random principals, losses, exposure, notional, H, proven production and call collateral. The contract's verdict equals the Rust model's (exposure ≤ 25 %, junior ≥ 25 %, size ≤ 0.9 × production, call ≥ 0.4 × revenue, put ≤ free KAS) in every case. On one run, 21 cases were accepted and 44 refused.
 
 ## Decisions and limits
 
