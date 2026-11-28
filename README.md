@@ -62,10 +62,14 @@ Earlier covenant deployments in that file (four, before the last) were abandoned
 - Data: one ASIC wave in the history; the 5 % cost of hashrate rental used in the manipulation analysis is an assumption.
 - The AI never holds a key and never spends. Nothing in this repository gives an agent signing authority.
 
+## A risk specific to Quorum
+
+Our miners would vote the price (in the KSD design) and also buy protection, so they would be tempted to bias it downwards. The bias is bounded by the median (limited to the gap between honest venues), by our 30-day average, and by sizing each collar to at most 0.9 × the miner's proven production over 14 days. None of this is tested yet.
+
 ## Roadmap
 
-1. Replace our single price source with the ecosystem price feed, without changing the contracts.
-2. Settle in dollars through an on-chain stablecoin. A dollar minted against KAS is most fragile during a KAS crash, exactly when miners must be paid, so aim for the most robust stablecoin, possibly backed by external assets (PAXG model).
+1. Replace our single price source with the ecosystem price feed, without changing the contracts. The `PriceFeed` interface should later be able to read the price from coinbase payloads: Kaspa Dollar (KSD) is designed to take its price from miner votes in coinbases (tag KVOT, median over 6 000 blocks, 25 % per hour limit, ZK proof checked against `OpChainblockSeqCommit`), with a launch planned for September 2027 if its funding succeeds. This comes from its whitepaper v1.1 as read by the team and is not verified by us; whether other applications may read that price has to be confirmed with its author.
+2. Settle in dollars through an on-chain stablecoin: kUSDT (Trestly) has been live on Kaspa mainnet since 15 Nov 2026 (KCC-20, backed by USDT locked on Ethereum and BNB, so it trusts a bridge), and KSD is expected in 2027. A dollar minted against KAS is most fragile during a KAS crash, exactly when miners must be paid, so aim for the most robust stablecoin, possibly backed by external assets (PAXG model).
 3. ZK: prove miners' past production beyond the roughly 30-hour node window (archive node and Groth16 proof), which removes pool attestations; and bootstrap the accumulator with 30 days of history without trust.
 4. A community-funded reserve: contributors buy qJUN tokens and become the junior tranche, rather than donating, within a compliant legal framework.
 5. Then: option series as KCC-20 tokens for a secondary market, a third pool if demand justifies it (daily settlement, or in dollars), and independent price operators if the ecosystem does not provide one.

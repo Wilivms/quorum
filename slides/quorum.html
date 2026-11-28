@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Quorum</title>
+<style>
+@page { size: 1280px 720px; margin: 0 }
+* { box-sizing: border-box; margin: 0; padding: 0 }
+body { font-family: -apple-system, "Helvetica Neue", Arial, sans-serif; color: #14201c; }
+.s { width: 1280px; height: 720px; padding: 64px 80px; page-break-after: always; position: relative; background: #f7f5ef; overflow: hidden }
+h1 { font-size: 64px; line-height: 1.05; letter-spacing: -1.5px }
+h2 { font-size: 40px; letter-spacing: -0.8px; margin-bottom: 28px }
+p, li { font-size: 25px; line-height: 1.4 }
+ul { padding-left: 28px } li { margin-bottom: 12px }
+.k { color: #0b6b57; font-weight: 600 }
+.m { font-family: "SF Mono", Menlo, monospace; font-size: 20px }
+.small { font-size: 18px; color: #4b5a54 }
+.foot { position: absolute; bottom: 28px; left: 80px; right: 80px; font-size: 16px; color: #6b7a74; display: flex; justify-content: space-between }
+table { border-collapse: collapse; font-size: 23px } td, th { padding: 9px 22px 9px 0; text-align: left; vertical-align: top } th { color: #4b5a54; font-weight: 500; border-bottom: 1px solid #c9d1cc }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 56px }
+.dark { background: #10231d; color: #eef2ef } .dark .k { color: #6fd6b8 } .dark .small { color: #9fb3ab }
+.box { border: 2px solid #14201c; padding: 14px 18px; font-size: 21px; background: #fff }
+</style></head><body>
+
+<section class="s dark">
+<p class="small" style="margin-top:110px">Build AI on Kaspa · 28 Nov 2026</p>
+<h1 style="margin-top:20px">Quorum</h1>
+<p style="margin-top:28px; font-size:34px; max-width:900px">An income collar for Kaspa miners, with the hashrate read from Kaspa consensus instead of an oracle.</p>
+<p class="small" style="margin-top:60px">github.com/Wilivms/quorum</p>
+</section>
+
+<section class="s">
+<h2>A miner's income swings with two things it does not control</h2>
+<ul>
+<li>It is paid in KAS, so the <span class="k">price</span> moves its income.</li>
+<li>Rewards are shared, so the <span class="k">network hashrate</span> moves it too: ASIC waves cut revenue per machine.</li>
+<li>In 3.7 years of daily data, the worst 30-day window fell to <span class="k">59 %</span> of a normal month.</li>
+<li>Nothing on Kaspa lets a miner hedge that.</li>
+</ul>
+<p class="foot"><span>Data: Gate.io KAS/USDT and api.kaspa.org hashrate, downloaded on 28 Nov. Backtest from our pre-event design notes.</span><span>2</span></p>
+</section>
+
+<section class="s">
+<h2>The product: a one-month collar on miner income</h2>
+<div class="two">
+<div>
+<table>
+<tr><th>Floor</th><td>80 % of base (60 % during an ASIC wave)</td></tr>
+<tr><th>Cap</th><td>115.6 % from history, 126.6 % from a jump model: <span class="k">we publish the lowest</span></td></tr>
+<tr><th>Base</th><td>hashprice, falling with emission</td></tr>
+<tr><th>Settlement</th><td>KAS, on the 30-day average</td></tr>
+<tr><th>Collateral</th><td>0.6 × H (history never needed more than 0.29 × H)</td></tr>
+</table>
+</div>
+<div>
+<p>In our pre-event backtest the miner's worst month goes from 59 % to 80 % of normal, for about 0.84 % of revenue.</p>
+<p style="margin-top:18px">Losses are counted in KAS actually paid, at the average settlement price.</p>
+<p class="small" style="margin-top:18px">Caps above computed today by <span class="m">agents/pricing.py</span> (27 Nov data).</p>
+</div></div>
+<p class="foot"><span>The collar contracts and the vault are next; today's code is the trustless core they depend on.</span><span>3</span></p>
+</section>
+
+<section class="s">
+<h2>Why this only works on Kaspa</h2>
+<ul>
+<li><span class="k">KIP-21 sequencing commitment</span>: a covenant can call <span class="m">OpChainblockSeqCommit</span> and check miner payloads, <span class="m">blue_work</span> and the subsidy.</li>
+<li>The hashrate and the emission are therefore <span class="k">read from consensus</span>, not signed by a third party.</li>
+<li>Only one input is trusted: the KAS/USD price, behind a single <span class="m">PriceFeed</span> interface.</li>
+<li>Covenants on L1 and 10 blocks per second: collateral stays locked, and margin calls can be fast.</li>
+</ul>
+</section>
+
+<section class="s">
+<h2>What we built today: the accumulator covenant</h2>
+<svg viewBox="0 0 1120 250" width="1120" height="250" style="margin-bottom:10px">
+<g font-family="Helvetica, Arial" font-size="19" fill="#14201c">
+<rect x="0" y="40" width="230" height="110" fill="#fff" stroke="#14201c" stroke-width="2"/>
+<text x="16" y="72">Witness (keeper)</text><text x="16" y="100" font-size="16">payload leaf, Merkle path,</text><text x="16" y="122" font-size="16">context, activity root</text>
+<rect x="300" y="40" width="270" height="110" fill="#fff" stroke="#14201c" stroke-width="2"/>
+<text x="316" y="72">Covenant script</text><text x="316" y="100" font-size="16">rebuild the commitment with</text><text x="316" y="122" font-size="16">keyed BLAKE3, compare it</text>
+<rect x="640" y="40" width="200" height="110" fill="#0b6b57" stroke="#0b6b57"/>
+<text x="656" y="72" fill="#fff">Consensus</text><text x="656" y="100" font-size="16" fill="#fff">OpChainblockSeqCommit</text><text x="656" y="122" font-size="16" fill="#fff">(block)</text>
+<rect x="910" y="40" width="210" height="110" fill="#fff" stroke="#14201c" stroke-width="2"/>
+<text x="926" y="72">Next state</text><text x="926" y="100" font-size="16">H, Σ H·dt, Σ price·dt,</text><text x="926" y="122" font-size="16">Σ price·H·dt</text>
+<path d="M230 95H298M570 95H638M840 95H908" stroke="#14201c" stroke-width="2" fill="none"/>
+<text x="300" y="190" font-size="17">+ signed price (QRM1), jump circuit breaker (20 %)</text>
+<text x="300" y="215" font-size="17">+ output value and continuation state are forced</text>
+</g></svg>
+<p style="font-size:23px"><span class="m">H = subsidy × Δt × K / Δwork</span>: KAS earned per hashrate unit and day. The sums live in the covenant state, so a missed refresh loses detail, not the average.</p>
+</section>
+
+<section class="s">
+<h2>Proof: real consensus, real TN10</h2>
+<div class="two">
+<div>
+<p class="k" style="font-size:22px">TestConsensus (mempool, then block)</p>
+<ul style="font-size:21px">
+<li>Honest refreshes and Merkle-path leaves accepted</li>
+<li>Refused: forged <span class="m">blue_work</span>, subsidy, timestamp, invented block, inflated H or sums, one sompi diverted, older refresh, block past finality, wrong or stale price, 30 % price jump</li>
+<li>Python signer and Rust verifier agree on one QRM1 vector</li>
+</ul>
+</div>
+<div>
+<p class="k" style="font-size:22px">Testnet-10</p>
+<ul style="font-size:21px">
+<li>Our witness reproduces the node's commitment, including a 4-block mergeset</li>
+<li>Two refreshes, 93 s apart: the script derived <span class="m">last_h = 8 485 260 576</span> sompi per 1 kH/s-day, about 28 MH/s</li>
+<li class="small" style="font-size:17px">3b005896…, 026a9ec2… (explorer-tn10.kaspa.org). Four earlier deployments were abandoned while tuning constants.</li>
+</ul>
+</div></div>
+</section>
+
+<section class="s">
+<h2>What the AI does, and does not do</h2>
+<ul>
+<li>It computes: the price agent sets floor, cap and collateral, publishing the more conservative of history and model.</li>
+<li>It never holds a key and never spends. A signature or a transaction is always checked by a covenant.</li>
+<li>The price source refuses divergent venues and big jumps; the contract refuses them again.</li>
+<li>Not built today: the advisor that explains quotes to a miner, the supervisor, the paid MCP server. They are on the list below, and we say so.</li>
+</ul>
+<p class="foot"><span>The AI proposes, the consensus disposes.</span><span>7</span></p>
+</section>
+
+<section class="s dark">
+<h2>Built today / Next</h2>
+<div class="two">
+<div>
+<p class="k">Built today</p>
+<ul style="font-size:22px">
+<li>Accumulator covenant, tested and live on TN10</li>
+<li>Witness builder matching consensus</li>
+<li>Price agent, QRM1 envelope, signed feed</li>
+<li>Transaction layer with network guard</li>
+</ul>
+<p class="small" style="margin-top:14px">Next in the build: put and call on the accumulator, senior/junior vault, coinbase router.</p>
+</div>
+<div>
+<p class="k">Roadmap</p>
+<ul style="font-size:21px">
+<li>Ecosystem price feed in place of our source, contracts unchanged</li>
+<li>Settlement in dollars via a robust on-chain stablecoin</li>
+<li>ZK proof of past production beyond the ~30 h window</li>
+<li>Community-funded junior tranche (qJUN), not donations</li>
+<li>KCC-20 option series, a third pool, independent price operators</li>
+</ul>
+</div></div>
+</section>
+</body></html>
