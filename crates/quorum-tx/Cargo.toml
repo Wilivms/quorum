@@ -9,6 +9,10 @@ kaspa-consensus-core = "2.1.0"
 kaspa-wrpc-client = "2.1.0"
 kaspa-rpc-core = "2.1.0"
 kaspa-txscript = "2.2.0"
+kaspa-hashes = "2.1.0"
+kaspa-consensus = "2.1.0"
+kaspa-utils = "2.1.0"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
 secp256k1 = { version = "0.29", features = ["rand", "global-context"] }
 rand = "0.8"
 hex = "0.4"
