@@ -54,3 +54,8 @@ def test_the_signed_record_carries_the_interval_start():
     _, ts, sig = src.quote(NOW, NOW - 600)
     parsed, _ = qrm1.parse(qrm1.assemble(qrm1.price_message(0.0258, ts, start=NOW - 600), [sig]))
     assert parsed["records"][0]["arg"] == NOW - 600
+
+
+def test_a_venue_without_a_candle_in_a_short_window_uses_its_last_candle():
+    c = {"a": [(0, 1.0)], "b": [(60, 1.001)], "c": [(0, 0.999), (120, 5.0)]}
+    assert qrm1.consensus_twap(c, 100, 110) == 1.0

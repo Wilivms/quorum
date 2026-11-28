@@ -123,7 +123,7 @@ def twap(candles: list[tuple[int, float]], start: int, end: int, candle_seconds:
 
 
 def fetch_candles(start: int, end: int, get=requests.get) -> dict[str, list[tuple[int, float]]]:
-    lo = start - start % 60
+    lo = start - start % 60 - 900
     out = {}
     try:
         r = get("https://api.gateio.ws/api/v4/spot/candlesticks", params={"currency_pair": "KAS_USDT", "interval": "1m", "from": lo, "to": end}, timeout=10)
@@ -147,5 +147,12 @@ def fetch_candles(start: int, end: int, get=requests.get) -> dict[str, list[tupl
 
 
 def consensus_twap(candles_by_venue: dict[str, list[tuple[int, float]]], start: int, end: int) -> float:
-    values = {v: p for v, c in candles_by_venue.items() if (p := twap(c, start, end)) is not None}
+    values = {}
+    for v, c in candles_by_venue.items():
+        p = twap(c, start, end)
+        if p is None:
+            before = [x for x in c if x[0] <= end]
+            p = max(before)[1] if before else None
+        if p is not None:
+            values[v] = p
     return consensus_price(values)

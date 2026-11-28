@@ -188,5 +188,35 @@
     "purpose": "paiement en tKAS d'un devis au serveur MCP (adresse ANCHOR)",
     "amount_sompi": 100000000,
     "explorer": "https://explorer-tn10.kaspa.org/txs/c02609c1ef0aedb53cd106cb4b0b9bff8402fb87d2d079fb91b7b2cd9f911650"
+  },
+  {
+    "txid": "f4bdb3b6669eedd1708cfd7ab831e3b7a18c33e20e6f0e39b88c8d2c4cc871da",
+    "purpose": "création de l'accumulateur révisé (genèse, 10 KAS)",
+    "amount_sompi": 1000000000,
+    "explorer": "https://explorer-tn10.kaspa.org/txs/f4bdb3b6669eedd1708cfd7ab831e3b7a18c33e20e6f0e39b88c8d2c4cc871da"
+  },
+  {
+    "txid": "3516c9ba2c8e2fa03b21438a62701173c38d80c5b98c88bbfeb576d8f35eb4de",
+    "purpose": "création du coffre (genèse ; principal senior et junior du protocole)",
+    "amount_sompi": 22000000000,
+    "explorer": "https://explorer-tn10.kaspa.org/txs/3516c9ba2c8e2fa03b21438a62701173c38d80c5b98c88bbfeb576d8f35eb4de"
+  },
+  {
+    "txid": "c1e0abb36d886a6d6d2f8c5d06ddee5f7f55825578c1d0d8287c72808f1d34fd",
+    "purpose": "création de la réserve qSEN (KCC-20, propriétaire : le coffre)",
+    "amount_sompi": 1000000000,
+    "explorer": "https://explorer-tn10.kaspa.org/txs/c1e0abb36d886a6d6d2f8c5d06ddee5f7f55825578c1d0d8287c72808f1d34fd"
+  },
+  {
+    "txid": "b379b79e77a42333bb21c3cffd07f048a20afc7a8d6dfc3353a4c88a8d6bf81d",
+    "purpose": "création de la réserve qJUN (KCC-20, propriétaire : le coffre)",
+    "amount_sompi": 1000000000,
+    "explorer": "https://explorer-tn10.kaspa.org/txs/b379b79e77a42333bb21c3cffd07f048a20afc7a8d6dfc3353a4c88a8d6bf81d"
+  },
+  {
+    "txid": "f2aab3a2d05c177441dcb49cfa425684bf21790471cd12323ce286e07fa11172",
+    "purpose": "initialisation du coffre : il apprend ses jetons qSEN et qJUN (signature du déployeur)",
+    "amount_sompi": 22000000000,
+    "explorer": "https://explorer-tn10.kaspa.org/txs/f2aab3a2d05c177441dcb49cfa425684bf21790471cd12323ce286e07fa11172"
   }
 ]

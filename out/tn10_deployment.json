@@ -1,0 +1,60 @@
+{
+  "acc": {
+    "txid": "f4bdb3b6669eedd1708cfd7ab831e3b7a18c33e20e6f0e39b88c8d2c4cc871da",
+    "index": 0,
+    "value": 1000000000,
+    "cov": "02ea45fec3097aa8e38a273bcaf37363683de0099996cb2cac4cb78d78a9ed4c"
+  },
+  "acc_state": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "vault": {
+    "txid": "f2aab3a2d05c177441dcb49cfa425684bf21790471cd12323ce286e07fa11172",
+    "index": 0,
+    "value": 22000000000,
+    "cov": "0bbf43b8f0e31cf7ab8f617d079d1230ea6c4c1413c262d1cee267de2b68fec8"
+  },
+  "vault_state": [
+    15000000000,
+    7000000000,
+    15000000000,
+    7000000000,
+    0,
+    "59f2e0cd6a2f044084c083572feb40eb1fd02fcba3ef996b3e865a994e143b58",
+    "ad8dbbff3135d7200637f59c1ad8a23b70c537217cb1f315138c12e11315781a",
+    0
+  ],
+  "sen_reserve": [
+    {
+      "txid": "f2aab3a2d05c177441dcb49cfa425684bf21790471cd12323ce286e07fa11172",
+      "index": 1,
+      "value": 1000000000,
+      "cov": "59f2e0cd6a2f044084c083572feb40eb1fd02fcba3ef996b3e865a994e143b58"
+    },
+    100000000000000000
+  ],
+  "jun_reserve": [
+    {
+      "txid": "f2aab3a2d05c177441dcb49cfa425684bf21790471cd12323ce286e07fa11172",
+      "index": 2,
+      "value": 1000000000,
+      "cov": "ad8dbbff3135d7200637f59c1ad8a23b70c537217cb1f315138c12e11315781a"
+    },
+    100000000000000000
+  ],
+  "collar": null,
+  "collar_terms": null
+}
