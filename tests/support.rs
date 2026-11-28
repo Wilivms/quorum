@@ -58,21 +58,13 @@ pub fn chain_block(consensus: &TestConsensus, hash: Hash) -> ChainBlock {
     let parent = gd.selected_parent;
     let parent_header = consensus.get_header(parent).unwrap();
     let lane = consensus.seq_commit_lane_proof(hash, Hash::from_bytes([0; 32]));
-    let mut others: Vec<_> = gd
-        .mergeset_blues
-        .iter()
-        .chain(gd.mergeset_reds.iter())
-        .filter(|h| **h != parent)
-        .map(|h| (consensus.get_header(*h).unwrap().blue_work, *h))
-        .collect();
-    others.sort();
     let merged = |h: Hash| MergedBlock {
         hash: h,
         blue_work_be: consensus.get_header(h).unwrap().blue_work.to_be_bytes(),
         coinbase_payload: consensus.get_block(h).unwrap().transactions[0].payload.clone(),
     };
-    let mut mergeset = vec![merged(parent)];
-    mergeset.extend(others.into_iter().map(|(_, h)| merged(h)));
+    let others = gd.mergeset_blues.iter().chain(gd.mergeset_reds.iter()).filter(|h| **h != parent).map(|h| merged(*h)).collect();
+    let mergeset = quorum_tx::witness::consensus_order(merged(parent), others);
     ChainBlock {
         hash,
         parent_commit: lane.parent_seq_commit,
@@ -112,7 +104,27 @@ pub struct AccState {
 
 pub const LO_BYTES: i64 = 0;
 pub const MS_PER_UNIT: i64 = 1;
-pub const K100: i64 = 1000;
+
+thread_local! {
+    static K100_CELL: std::cell::Cell<i64> = const { std::cell::Cell::new(1000) };
+    static JUMP_WINDOW_CELL: std::cell::Cell<i64> = const { std::cell::Cell::new(1000) };
+}
+
+pub fn jump_window() -> i64 {
+    JUMP_WINDOW_CELL.with(|c| c.get())
+}
+
+pub fn set_jump_window(v: i64) {
+    JUMP_WINDOW_CELL.with(|c| c.set(v));
+}
+
+pub fn k100() -> i64 {
+    K100_CELL.with(|c| c.get())
+}
+
+pub fn set_k100(v: i64) {
+    K100_CELL.with(|c| c.set(v));
+}
 
 pub fn oracle_secrets() -> Vec<secp256k1::Keypair> {
     (1u8..=7).map(|i| secp256k1::Keypair::from_seckey_slice(secp256k1::SECP256K1, &[i; 32]).unwrap()).collect()
@@ -124,7 +136,7 @@ pub fn oracle_pubkey() -> ArtifactValue {
 
 pub fn state_args(s: &AccState) -> Vec<ArtifactValue> {
     let mut v: Vec<ArtifactValue> =
-        [s.ts, s.work, s.blue_score, s.sum_dt, s.sum_h_dt, s.last_h, s.sum_p_dt, s.sum_hp_dt, s.last_price, LO_BYTES, MS_PER_UNIT, K100]
+        [s.ts, s.work, s.blue_score, s.sum_dt, s.sum_h_dt, s.last_h, s.sum_p_dt, s.sum_hp_dt, s.last_price, LO_BYTES, MS_PER_UNIT, k100(), jump_window()]
             .into_iter()
             .map(ArtifactValue::Int)
             .collect();
@@ -201,7 +213,7 @@ pub fn expected_next(prev: &AccState, w: &Witness, subsidy: i64, work: i64, pric
     if prev.ts > 0 {
         let dt = (w.ts as i64 - prev.ts) / MS_PER_UNIT;
         let dw = work - prev.work;
-        let h = subsidy * dt * K100 / dw / 100;
+        let h = (subsidy * k100() / 100) * dt / dw;
         next.sum_dt = prev.sum_dt + dt;
         next.sum_h_dt = prev.sum_h_dt + h * dt;
         next.last_h = h;
@@ -209,6 +221,10 @@ pub fn expected_next(prev: &AccState, w: &Witness, subsidy: i64, work: i64, pric
         next.sum_hp_dt = prev.sum_hp_dt + (price * (h / 1000) / 100_000) * dt;
     }
     next
+}
+
+pub fn continuation(next: &AccState, value: u64) -> TransactionOutput {
+    TransactionOutput::with_covenant(value, script_public_key_of(&acc_at(next)), Some(CovenantBinding::new(0, Hash::from_bytes(COV))))
 }
 
 pub fn refresh_tx(
@@ -220,18 +236,66 @@ pub fn refresh_tx(
     value_in: u64,
     value_out: u64,
 ) -> Transaction {
-    let acc_in = acc_at(prev);
-    let acc_out = acc_at(next);
-    let mut sig = sigscript(&acc_in, "refresh", &refresh_args(w, p));
-    sig.extend(push_data(&bytecode(&acc_in)));
-    let input = TransactionInput::new_with_mass(outpoint, sig, 0, ComputeCommit::ComputeBudget(500.into()));
-    let output = TransactionOutput::with_covenant(
-        value_out,
-        script_public_key_of(&acc_out),
-        Some(CovenantBinding::new(0, Hash::from_bytes(COV))),
-    );
-    let mut tx = Transaction::new(1, vec![input], vec![output], 0, SUBNETWORK_ID_NATIVE, 0, vec![]);
-    tx.set_mass((4_000_000_000_000u64 / value_out).saturating_sub(4_000_000_000_000u64 / value_in));
+    refresh_tx_with_outputs(outpoint, prev, w, p, value_in, vec![continuation(next, value_out)])
+}
+
+pub const FUNDER_VALUE: u64 = 50_000_000_000;
+
+pub fn funder_outpoint() -> TransactionOutpoint {
+    TransactionOutpoint::new(kaspa_consensus_core::tx::TransactionId::from_bytes([8; 32]), 0)
+}
+
+pub fn funder_entry() -> UtxoEntry {
+    UtxoEntry::new(FUNDER_VALUE, ScriptPublicKey::from_vec(0, vec![0x51]), 0, false, None)
+}
+
+pub fn commit_storage_mass(tx: &mut Transaction, entries: Vec<UtxoEntry>) {
+    use kaspa_consensus_core::mass::MassCalculator;
+    use kaspa_consensus_core::tx::PopulatedTransaction;
+    let calc = MassCalculator::new_with_consensus_params(&DEVNET_PARAMS);
+    let m = calc.calc_contextual_masses(&PopulatedTransaction::new(tx, entries)).expect("masse").storage_mass;
+    tx.set_mass(m);
+}
+
+pub fn acc_entry(prev: &AccState, value: u64) -> UtxoEntry {
+    UtxoEntry::new(value, script_public_key_of(&acc_at(prev)), 0, false, Some(Hash::from_bytes(COV)))
+}
+
+pub fn refresh_tx_with_outputs(
+    outpoint: TransactionOutpoint,
+    prev: &AccState,
+    w: &Witness,
+    p: &PriceBatch,
+    value_in: u64,
+    outputs: Vec<TransactionOutput>,
+) -> Transaction {
+    let sig = refresh_sigscript(prev, w, p);
+    refresh_tx_full(outpoint, prev, sig, value_in, outputs, false)
+}
+
+pub fn refresh_tx_full(
+    outpoint: TransactionOutpoint,
+    prev: &AccState,
+    sig: Vec<u8>,
+    value_in: u64,
+    outputs: Vec<TransactionOutput>,
+    with_funder: bool,
+) -> Transaction {
+    let mut inputs = vec![TransactionInput::new_with_mass(outpoint, sig, 0, ComputeCommit::ComputeBudget(500.into()))];
+    let mut entries = vec![acc_entry(prev, value_in)];
+    if with_funder {
+        inputs.push(TransactionInput::new_with_mass(funder_outpoint(), vec![], 0, ComputeCommit::ComputeBudget(1.into())));
+        entries.push(funder_entry());
+    }
+    let mut tx = Transaction::new(1, inputs, outputs, 0, SUBNETWORK_ID_NATIVE, 0, vec![]);
+    commit_storage_mass(&mut tx, entries);
     tx.finalize();
     tx
+}
+
+pub fn refresh_sigscript(prev: &AccState, w: &Witness, p: &PriceBatch) -> Vec<u8> {
+    let acc_in = acc_at(prev);
+    let mut sig = sigscript(&acc_in, "refresh", &refresh_args(w, p));
+    sig.extend(push_data(&bytecode(&acc_in)));
+    sig
 }

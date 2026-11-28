@@ -1,6 +1,6 @@
 pragma silverscript ^0.1.0;
 
-contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt, int initSumHDt, int initLastH, int initSumPDt, int initSumHpDt, int initLastPrice, int loBytes, int msPerUnit, int k100, pubkey oracle) {
+contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt, int initSumHDt, int initLastH, int initSumPDt, int initSumHpDt, int initLastPrice, int loBytes, int msPerUnit, int k100, int jumpWindow, pubkey oracle) {
     int lastTs = initTs;
     int lastWork = initWork;
     int lastBlueScore = initBlueScore;
@@ -13,7 +13,6 @@ contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt,
 
     int constant MAX_DEPTH = 6;
     int constant MAX_HI = 8;
-    int constant FEE = 10000000;
     int constant MAX_JUMP_PCT = 20;
     int constant MAX_PRICE_AGE = 3600;
 
@@ -56,12 +55,8 @@ contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt,
 
         for(i, 0, depth, MAX_DEPTH) {
             byte[] step = path.slice(i * 33, i * 33 + 33);
-            byte[] sibling = step.slice(0, 32);
-            if (step.slice(32, 33) == byte[](0x00)) {
-                node = blake3WithKey(byte[](node) + sibling, branchKey);
-            } else {
-                node = blake3WithKey(sibling + byte[](node), branchKey);
-            }
+            require(step.slice(32, 33) == byte[](0x00));
+            node = blake3WithKey(byte[](node) + step.slice(0, 32), branchKey);
         }
 
         byte[32] contextHash = blake3WithKey(OpNum2Bin(ts, 8) + OpNum2Bin(daa, 8) + OpNum2Bin(blueScore, 8), ctxKey);
@@ -90,7 +85,11 @@ contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt,
             if (jump < 0) {
                 jump = 0 - jump;
             }
-            require(jump * 100 <= lastPrice * MAX_JUMP_PCT);
+            int window = (ts - lastTs) / msPerUnit;
+            if (window < jumpWindow) {
+                window = jumpWindow;
+            }
+            require(jump * 100 * jumpWindow <= lastPrice * MAX_JUMP_PCT * window);
         }
 
         int dt = 0;
@@ -105,14 +104,16 @@ contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt,
             require(dt > 0);
             require(dw > 0);
             require(blueScore > lastBlueScore);
-            h = subsidy * dt * k100 / dw / 100;
+            h = (subsidy * k100 / 100) * dt / dw;
             newSumDt = sumDt + dt;
             newSumHDt = sumHDt + h * dt;
             newSumPDt = sumPDt + price * dt;
             newSumHpDt = sumHpDt + (price * (h / 1000) / 100000) * dt;
         }
 
-        require(tx.outputs[0].value >= tx.inputs[this.activeInputIndex].value - FEE);
+        require(OpAuthOutputCount(this.activeInputIndex) == 1);
+        require(OpAuthOutputIdx(this.activeInputIndex, 0) == 0);
+        require(tx.outputs[0].value >= tx.inputs[this.activeInputIndex].value);
         validateOutputState(0, State {
             lastTs: ts,
             lastWork: work,

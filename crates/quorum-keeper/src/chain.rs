@@ -15,13 +15,10 @@ pub async fn pick_chain_block(tn: &Tn10, behind: u64) -> Result<Hash, String> {
     Ok(hash)
 }
 
-async fn merged(tn: &Tn10, hash: Hash) -> Result<(MergedBlock, u64), String> {
+async fn merged(tn: &Tn10, hash: Hash) -> Result<MergedBlock, String> {
     let b = tn.rpc.get_block(hash, true).await.map_err(|e| e.to_string())?;
     let cb = b.transactions.first().ok_or("pas de coinbase")?;
-    Ok((
-        MergedBlock { hash, blue_work_be: b.header.blue_work.to_be_bytes(), coinbase_payload: cb.payload.clone() },
-        b.header.blue_work.as_u64(),
-    ))
+    Ok(MergedBlock { hash, blue_work_be: b.header.blue_work.to_be_bytes(), coinbase_payload: cb.payload.clone() })
 }
 
 pub async fn chain_block(tn: &Tn10, hash: Hash) -> Result<ChainBlock, String> {
@@ -29,18 +26,13 @@ pub async fn chain_block(tn: &Tn10, hash: Hash) -> Result<ChainBlock, String> {
     let v = x.verbose_data.clone().ok_or("pas de données verbeuses")?;
     let parent = v.selected_parent_hash;
     let parent_header = tn.rpc.get_block(parent, false).await.map_err(|e| e.to_string())?.header;
-    let mut others: Vec<(u64, Hash)> = Vec::new();
+    let mut others = Vec::new();
     for h in v.merge_set_blues_hashes.iter().chain(v.merge_set_reds_hashes.iter()) {
         if *h != parent {
-            let (_, bw) = merged(tn, *h).await?;
-            others.push((bw, *h));
+            others.push(merged(tn, *h).await?);
         }
     }
-    others.sort();
-    let mut mergeset = vec![merged(tn, parent).await?.0];
-    for (_, h) in others {
-        mergeset.push(merged(tn, h).await?.0);
-    }
+    let mergeset = quorum_tx::witness::consensus_order(merged(tn, parent).await?, others);
     let proof = tn
         .rpc
         .get_seq_commit_lane_proof(hash, COINBASE_LANE_KEY)

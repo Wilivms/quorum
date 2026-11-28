@@ -43,6 +43,13 @@ pub struct Witness {
     pub expected_commit: Hash,
 }
 
+pub fn consensus_order(selected_parent: MergedBlock, mut others: Vec<MergedBlock>) -> Vec<MergedBlock> {
+    others.sort_by(|a, b| a.blue_work_be.cmp(&b.blue_work_be).then_with(|| a.hash.cmp(&b.hash)));
+    let mut out = vec![selected_parent];
+    out.extend(others);
+    out
+}
+
 fn leaf_of(b: &MergedBlock) -> Hash {
     miner_payload_leaf(MinerPayloadLeafInput { block_hash: &b.hash, blue_work_be_bytes: &b.blue_work_be, payload: &b.coinbase_payload })
 }
@@ -126,6 +133,21 @@ mod tests {
 
     fn fold(leaf: Hash, path: &[(Hash, bool)]) -> Hash {
         path.iter().fold(leaf, |n, (s, left)| if *left { branch(*s, n) } else { branch(n, *s) })
+    }
+
+    fn block(id: u8, work: u128) -> MergedBlock {
+        let mut be = [0u8; 24];
+        be[8..].copy_from_slice(&work.to_be_bytes());
+        MergedBlock { hash: h(id), blue_work_be: be, coinbase_payload: vec![] }
+    }
+
+    #[test]
+    fn mergeset_is_ordered_on_the_full_192_bit_blue_work() {
+        let big = block(1, (1u128 << 86) + 5);
+        let small = block(2, (1u128 << 85) + 9);
+        assert!((big.blue_work_be[16..] < small.blue_work_be[16..]), "les 64 bits de poids faible donneraient l'ordre inverse");
+        let order = consensus_order(block(9, 0), vec![big.clone(), small.clone()]);
+        assert_eq!(order.iter().map(|b| b.hash).collect::<Vec<_>>(), vec![h(9), small.hash, big.hash]);
     }
 
     #[test]
