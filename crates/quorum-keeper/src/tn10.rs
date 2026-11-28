@@ -199,12 +199,12 @@ pub async fn vault_deploy(tn: &Tn10, keys: &Keys, senior: u64, junior: u64) {
     let mut n = q::net();
     n.vault_cov = vault_cov.as_bytes();
     q::set_net(n);
-    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+    tokio::time::sleep(std::time::Duration::from_secs(15)).await;
     let reserve = q::ShareState { amount: 1_000_000_000 * KAS as i64, owner: vault_cov.as_bytes(), scheme: 4 };
     let sen = genesis(tn, keys.deployer, q::script_public_key_of(&q::share_at(&reserve)), q::SHARE_UTXO_VALUE, "création de la réserve qSEN (KCC-20, propriétaire : le coffre)").await;
-    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+    tokio::time::sleep(std::time::Duration::from_secs(15)).await;
     let jun = genesis(tn, keys.deployer, q::script_public_key_of(&q::share_at(&reserve)), q::SHARE_UTXO_VALUE, "création de la réserve qJUN (KCC-20, propriétaire : le coffre)").await;
-    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+    tokio::time::sleep(std::time::Duration::from_secs(15)).await;
 
     let next = q::VaultState { qsen_cov: cov_of(&sen).as_bytes(), qjun_cov: cov_of(&jun).as_bytes(), ..initial };
     let p = payer(tn, keys.deployer).await;

@@ -218,5 +218,65 @@
     "purpose": "initialisation du coffre : il apprend ses jetons qSEN et qJUN (signature du déployeur)",
     "amount_sompi": 22000000000,
     "explorer": "https://explorer-tn10.kaspa.org/txs/f2aab3a2d05c177441dcb49cfa425684bf21790471cd12323ce286e07fa11172"
+  },
+  {
+    "txid": "61e9b33f41aca9d65e983df62089ada48a604ae7560755a5e257d905dbe65b08",
+    "purpose": "création de l'accumulateur révisé (genèse, 10 KAS)",
+    "amount_sompi": 1000000000,
+    "explorer": "https://explorer-tn10.kaspa.org/txs/61e9b33f41aca9d65e983df62089ada48a604ae7560755a5e257d905dbe65b08"
+  },
+  {
+    "txid": "465e92732d1abe7bb70f2f1f078ec11904ef78b54a8f02ea645f74de7441b2e5",
+    "purpose": "relevé de l'accumulateur révisé au bloc dd921982e50ab34a5d77372bcc2608a11e2244939ca22ef82d5816f5022d572d (blue_score 623773136)",
+    "amount_sompi": 1000000000,
+    "explorer": "https://explorer-tn10.kaspa.org/txs/465e92732d1abe7bb70f2f1f078ec11904ef78b54a8f02ea645f74de7441b2e5"
+  },
+  {
+    "txid": "1e31b7ac6506d4539293dde40780fd10415a0acd3795dfeedac3de33138c46fa",
+    "purpose": "relevé de l'accumulateur révisé au bloc 85dbdedb55a97fe3ffe1906090bf78948280e712687e243b2fcc262ef7bda189 (blue_score 623773569)",
+    "amount_sompi": 1000000000,
+    "explorer": "https://explorer-tn10.kaspa.org/txs/1e31b7ac6506d4539293dde40780fd10415a0acd3795dfeedac3de33138c46fa"
+  },
+  {
+    "txid": "8bddb6c6ae62297c76dfe4bf84cb10d7c28ba7d7004565ea8bc9ca62baf3c419",
+    "purpose": "création du coffre (genèse ; principal senior et junior du protocole)",
+    "amount_sompi": 22000000000,
+    "explorer": "https://explorer-tn10.kaspa.org/txs/8bddb6c6ae62297c76dfe4bf84cb10d7c28ba7d7004565ea8bc9ca62baf3c419"
+  },
+  {
+    "txid": "907aa2dc648bc4008620dc8041b0d5f7f54fd47a42abf29e544ee9cdb19458a7",
+    "purpose": "création du coffre (genèse ; principal senior et junior du protocole)",
+    "amount_sompi": 22000000000,
+    "explorer": "https://explorer-tn10.kaspa.org/txs/907aa2dc648bc4008620dc8041b0d5f7f54fd47a42abf29e544ee9cdb19458a7"
+  },
+  {
+    "txid": "35d2c158db5f1fad620a1aec9da74860e9b386439e646e216118b6147849176a",
+    "purpose": "création de la réserve qSEN (KCC-20, propriétaire : le coffre)",
+    "amount_sompi": 1000000000,
+    "explorer": "https://explorer-tn10.kaspa.org/txs/35d2c158db5f1fad620a1aec9da74860e9b386439e646e216118b6147849176a"
+  },
+  {
+    "txid": "0c08e0786f859b1d3588d09ba4dedc0c467e8ed0dfc77f2f708f46bc6274b8f5",
+    "purpose": "création de la réserve qJUN (KCC-20, propriétaire : le coffre)",
+    "amount_sompi": 1000000000,
+    "explorer": "https://explorer-tn10.kaspa.org/txs/0c08e0786f859b1d3588d09ba4dedc0c467e8ed0dfc77f2f708f46bc6274b8f5"
+  },
+  {
+    "txid": "fac44527eaf8eaf61ed0eecd053101dd9ed2753bc7a36c11c937065cc6c70252",
+    "purpose": "initialisation du coffre : il apprend ses jetons qSEN et qJUN (signature du déployeur)",
+    "amount_sompi": 22000000000,
+    "explorer": "https://explorer-tn10.kaspa.org/txs/fac44527eaf8eaf61ed0eecd053101dd9ed2753bc7a36c11c937065cc6c70252"
+  },
+  {
+    "txid": "788c201b63f517afd4d9d6e4abc742f4d7e0573f184b8310b5f9be688cd04f31",
+    "purpose": "relevé de l'accumulateur révisé au bloc e0d01e94da553eaa38406446c1ae3068379b417bd7317dbb21a72446a91d76f5 (blue_score 623775259)",
+    "amount_sompi": 1000000000,
+    "explorer": "https://explorer-tn10.kaspa.org/txs/788c201b63f517afd4d9d6e4abc742f4d7e0573f184b8310b5f9be688cd04f31"
+  },
+  {
+    "txid": "b29a712aa4647d1e046497d39a53367eee4c48b483b4bac8527a0b0894acb81c",
+    "purpose": "relevé de l'accumulateur révisé au bloc 615f78b9cafb1f264a028a4d5c9ef3fc1a9a2fcca35c205942b5165e5fa34a84 (blue_score 623776215)",
+    "amount_sompi": 1000000000,
+    "explorer": "https://explorer-tn10.kaspa.org/txs/b29a712aa4647d1e046497d39a53367eee4c48b483b4bac8527a0b0894acb81c"
   }
 ]
