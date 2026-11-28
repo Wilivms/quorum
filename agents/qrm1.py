@@ -10,7 +10,7 @@ from agents import bip340
 MAGIC = b"QRM1"
 VERSION = 1
 LANE_TN10 = b"tn10"
-QUORUM, SEATS = 5, 7
+QUORUM, SEATS = 1, 1
 FEED_PRICE = hashlib.sha256(b"quorum-feed:KAS$").digest()
 MAX_DIVERGENCE = 0.01
 MIN_VENUES = 3

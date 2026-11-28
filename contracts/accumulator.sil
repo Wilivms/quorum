@@ -1,6 +1,6 @@
 pragma silverscript ^0.1.0;
 
-contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt, int initSumHDt, int initLastH, int initSumPDt, int initSumHpDt, int initLastPrice, int loBytes, int msPerUnit, int k100, pubkey[] oracles) {
+contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt, int initSumHDt, int initLastH, int initSumPDt, int initSumHpDt, int initLastPrice, int loBytes, int msPerUnit, int k100, pubkey oracle) {
     int lastTs = initTs;
     int lastWork = initWork;
     int lastBlueScore = initBlueScore;
@@ -14,8 +14,7 @@ contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt,
     int constant MAX_DEPTH = 6;
     int constant MAX_HI = 8;
     int constant FEE = 10000000;
-    int constant QUORUM = 5;
-    int constant SEATS = 7;
+    int constant MAX_JUMP_PCT = 20;
     int constant MAX_PRICE_AGE = 3600;
 
     entry refresh(
@@ -33,8 +32,7 @@ contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt,
         int depth,
         int price,
         int priceTs,
-        int[] voters,
-        datasig[] sigs
+        datasig priceSig
     ) {
         byte[32] commit = OpChainblockSeqCommit(blockHash);
 
@@ -79,8 +77,6 @@ contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt,
 
         int subsidy = int(byte[8](payload.slice(8, 16)));
 
-        require(voters.length == QUORUM);
-        require(sigs.length == QUORUM);
         require(price > 0);
         int age = ts / msPerUnit - priceTs;
         require(age <= MAX_PRICE_AGE);
@@ -88,13 +84,13 @@ contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt,
         byte[32] feed = byte[32](0x07e5b7936109b8666881935414cc23c5c3329b56999bae1af605f64f38ca89f7);
         byte[] priceMsg = byte[](0x51524d3101746e3130) + OpNum2Bin(priceTs, 8) + byte[](0x01) + byte[](feed) + byte[](0x0000000000000000) + OpNum2Bin(price, 8);
         byte[32] priceDigest = sha256(priceMsg);
-        int previousVoter = -1;
-        for(i, 0, QUORUM, QUORUM) {
-            int v = voters[i];
-            require(v > previousVoter);
-            require(v < SEATS);
-            previousVoter = v;
-            require(checkMsgSig(sigs[i], priceDigest, oracles[v]));
+        require(checkMsgSig(priceSig, priceDigest, oracle));
+        if (lastPrice > 0) {
+            int jump = price - lastPrice;
+            if (jump < 0) {
+                jump = 0 - jump;
+            }
+            require(jump * 100 <= lastPrice * MAX_JUMP_PCT);
         }
 
         int dt = 0;

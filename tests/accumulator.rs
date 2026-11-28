@@ -184,10 +184,7 @@ async fn attacks_are_refused() {
     let older = e.witness(2);
     { let t = e.tx_for(&older, None, e.value - 100_000); refused(&mut e, t, "relevé plus ancien que l'état").await; }
 
-    let batch = PriceBatch { voters: vec![0, 1, 2, 3], ..PriceBatch::honest(PRICE, good.ts as i64) };
-    let mut four = batch.clone();
-    four.voters = vec![0, 1, 2, 3, 3];
-    { let t = e.tx_with_price(&good, None, e.value - 100_000, &four); refused(&mut e, t, "un oracle compté deux fois").await; }
+    { let t = e.tx_with_price(&good, None, e.value - 100_000, &PriceBatch { signer: 1, ..PriceBatch::honest(PRICE, good.ts as i64) }); refused(&mut e, t, "prix signé par une autre clé").await; }
 
     let bad_price = PriceBatch { price: PRICE * 2, signed_price: PRICE, ..PriceBatch::honest(PRICE, good.ts as i64) };
     { let t = e.tx_with_price(&good, None, e.value - 100_000, &bad_price); refused(&mut e, t, "prix différent de celui signé").await; }
@@ -195,8 +192,8 @@ async fn attacks_are_refused() {
     let stale_price = PriceBatch { price_ts: good.ts as i64 - 7_200, signed_ts: good.ts as i64 - 7_200, ..PriceBatch::honest(PRICE, good.ts as i64) };
     { let t = e.tx_with_price(&good, None, e.value - 100_000, &stale_price); refused(&mut e, t, "prix signé trop ancien").await; }
 
-    let two = PriceBatch { voters: vec![0, 1, 2, 3, 4], signed_price: PRICE + 1, ..PriceBatch::honest(PRICE, good.ts as i64) };
-    { let t = e.tx_with_price(&good, None, e.value - 100_000, &two); refused(&mut e, t, "signatures sur un autre prix").await; }
+    let jump = PriceBatch::honest(PRICE * 13 / 10, good.ts as i64);
+    { let t = e.tx_with_price(&good, None, e.value - 100_000, &jump); refused(&mut e, t, "saut de prix de 30 % (coupe-circuit)").await; }
 
     let ok = e.tx_for(&good, None, e.value - 100_000);
     assert!(e.mempool(&ok).is_ok(), "le relevé honnête passe toujours après les attaques");

@@ -118,8 +118,8 @@ pub fn oracle_secrets() -> Vec<secp256k1::Keypair> {
     (1u8..=7).map(|i| secp256k1::Keypair::from_seckey_slice(secp256k1::SECP256K1, &[i; 32]).unwrap()).collect()
 }
 
-pub fn oracle_pubkeys() -> ArtifactValue {
-    ArtifactValue::Array(oracle_secrets().iter().map(|k| ArtifactValue::Bytes(k.x_only_public_key().0.serialize().to_vec())).collect())
+pub fn oracle_pubkey() -> ArtifactValue {
+    ArtifactValue::Bytes(oracle_secrets()[0].x_only_public_key().0.serialize().to_vec())
 }
 
 pub fn state_args(s: &AccState) -> Vec<ArtifactValue> {
@@ -128,7 +128,7 @@ pub fn state_args(s: &AccState) -> Vec<ArtifactValue> {
             .into_iter()
             .map(ArtifactValue::Int)
             .collect();
-    v.push(oracle_pubkeys());
+    v.push(oracle_pubkey());
     v
 }
 
@@ -148,24 +148,23 @@ pub fn price_digest(price_ts: i64, price: i64) -> [u8; 32] {
     Sha256::digest(price_message(price_ts, price)).into()
 }
 
-pub fn sign_price(voters: &[usize], price_ts: i64, price: i64) -> Vec<ArtifactValue> {
+pub fn sign_price(signer: usize, price_ts: i64, price: i64) -> ArtifactValue {
     let msg = secp256k1::Message::from_digest(price_digest(price_ts, price));
-    let keys = oracle_secrets();
-    voters.iter().map(|i| ArtifactValue::Bytes(keys[*i].sign_schnorr(msg).as_ref().to_vec())).collect()
+    ArtifactValue::Bytes(oracle_secrets()[signer].sign_schnorr(msg).as_ref().to_vec())
 }
 
 #[derive(Clone)]
 pub struct PriceBatch {
     pub price: i64,
     pub price_ts: i64,
-    pub voters: Vec<usize>,
+    pub signer: usize,
     pub signed_price: i64,
     pub signed_ts: i64,
 }
 
 impl PriceBatch {
     pub fn honest(price: i64, price_ts: i64) -> Self {
-        Self { price, price_ts, voters: vec![0, 2, 3, 5, 6], signed_price: price, signed_ts: price_ts }
+        Self { price, price_ts, signer: 0, signed_price: price, signed_ts: price_ts }
     }
 }
 
@@ -189,8 +188,7 @@ pub fn refresh_args(w: &Witness, p: &PriceBatch) -> Vec<ArtifactValue> {
         ArtifactValue::Int(w.depth as i64),
         ArtifactValue::Int(p.price),
         ArtifactValue::Int(p.price_ts),
-        ArtifactValue::Array(p.voters.iter().map(|v| ArtifactValue::Int(*v as i64)).collect()),
-        ArtifactValue::Array(sign_price(&p.voters, p.signed_ts, p.signed_price)),
+        sign_price(p.signer, p.signed_ts, p.signed_price),
     ]
 }
 

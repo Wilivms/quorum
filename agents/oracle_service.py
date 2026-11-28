@@ -1,59 +1,52 @@
 import json
-import sys
 import time
 from pathlib import Path
+from typing import Protocol
 
 from agents import bip340, qrm1
 
 ROOT = Path(__file__).resolve().parent.parent
-MAX_PROPOSAL_GAP = 0.005
+MAX_JUMP = 0.20
 
 
-def load_keys(env_path: Path = ROOT / ".env") -> list[bytes]:
-    vars_ = dict(l.strip().split("=", 1) for l in env_path.read_text().splitlines() if "=" in l)
-    return [bytes.fromhex(vars_[f"ORACLE_KEY_{i}"]) for i in range(1, qrm1.SEATS + 1)]
+class PriceFeed(Protocol):
+    def quote(self, now: int) -> tuple[float, int, bytes]:
+        ...
 
 
-class Oracle:
-    def __init__(self, index: int, secret: bytes, fetch=qrm1.fetch_venues):
-        self.index, self.secret, self.fetch = index, secret, fetch
+class SignedSource:
+    def __init__(self, secret: bytes, fetch=qrm1.fetch_venues, last_price: float | None = None):
+        self.secret, self.fetch, self.last_price = secret, fetch, last_price
 
-    def endorse(self, usd: float, timestamp: int, now: int | None = None) -> bytes | None:
+    def quote(self, now: int | None = None) -> tuple[float, int, bytes]:
         now = now or int(time.time())
-        if abs(now - timestamp) > 300:
-            return None
-        try:
-            own = qrm1.consensus_price(self.fetch())
-        except qrm1.Refusal:
-            return None
-        if abs(usd - own) / own > MAX_PROPOSAL_GAP:
-            return None
-        return qrm1.sign_envelope(qrm1.price_message(usd, timestamp), self.index, self.secret)
+        usd = qrm1.consensus_price(self.fetch())
+        if self.last_price and abs(usd - self.last_price) / self.last_price > MAX_JUMP:
+            raise qrm1.Refusal("saut de prix supérieur au coupe-circuit")
+        self.last_price = usd
+        sig = qrm1.sign_envelope(qrm1.price_message(usd, now), 0, self.secret)
+        return usd, now, sig
 
 
-def collect(oracles: list[Oracle], usd: float, timestamp: int, now: int | None = None) -> dict:
-    sigs = [(o.index, s) for o in oracles if (s := o.endorse(usd, timestamp, now)) is not None]
-    if len(sigs) < qrm1.QUORUM:
-        raise qrm1.Refusal(f"{len(sigs)} oracles sur {qrm1.QUORUM} requis ont endossé")
-    chosen = sorted(sigs)[: qrm1.QUORUM]
-    return {
-        "price_e8": qrm1.price_value(usd),
-        "timestamp": timestamp,
-        "voters": [i for i, _ in chosen],
-        "signatures": [s[1:].hex() for _, s in chosen],
-        "pubkeys": [bip340.pubkey(o.secret).hex() for o in oracles],
-    }
+def load_key(env_path: Path = ROOT / ".env") -> bytes:
+    vars_ = dict(l.strip().split("=", 1) for l in env_path.read_text().splitlines() if "=" in l)
+    return bytes.fromhex(vars_["ORACLE_KEY_1"])
+
+
+def batch(feed: PriceFeed, pubkey: bytes, now: int | None = None) -> dict:
+    usd, ts, sig = feed.quote(now)
+    return {"price_e8": qrm1.price_value(usd), "timestamp": ts, "signature": sig[1:].hex(), "pubkey": pubkey.hex()}
 
 
 def run(out: Path = ROOT / "out" / "price_batch.json") -> dict:
-    keys = load_keys()
-    oracles = [Oracle(i, k) for i, k in enumerate(keys)]
-    usd = qrm1.consensus_price(qrm1.fetch_venues())
-    ts = int(time.time())
-    batch = collect(oracles, qrm1.price_value(usd) / qrm1.SCALE, ts)
+    key = load_key()
+    last = None
+    if out.exists():
+        last = json.loads(out.read_text())["price_e8"] / qrm1.SCALE
+    b = batch(SignedSource(key, last_price=last), bip340.pubkey(key))
     out.parent.mkdir(exist_ok=True)
-    out.write_text(json.dumps(batch, indent=2))
-    return {k: v for k, v in batch.items() if k in ("price_e8", "timestamp", "voters")}
+    out.write_text(json.dumps(b, indent=2))
+    return {k: v for k, v in b.items() if k in ("price_e8", "timestamp")}
 
 
 if __name__ == "__main__":

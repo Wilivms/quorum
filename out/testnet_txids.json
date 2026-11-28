@@ -16,5 +16,17 @@
     "purpose": "création du covenant accumulateur (genèse, 10 KAS)",
     "amount_sompi": 1000000000,
     "explorer": "https://explorer-tn10.kaspa.org/txs/c4771c358ec733b603f8ba6047138a8e4d240ad533f076e8db5140e97fe07869"
+  },
+  {
+    "txid": "bebd1b48367c8fe2a102d1a6224fb7f104ec403811e0ef9f4dd1f77a93b5bc7f",
+    "purpose": "création du covenant accumulateur (genèse, 10 KAS)",
+    "amount_sompi": 1000000000,
+    "explorer": "https://explorer-tn10.kaspa.org/txs/bebd1b48367c8fe2a102d1a6224fb7f104ec403811e0ef9f4dd1f77a93b5bc7f"
+  },
+  {
+    "txid": "4d977078cb294c54e6594ecf4b282f00d3d141bd11da6b9e85837793b2b7cf34",
+    "purpose": "relevé de l'accumulateur au bloc 8b49b72659ee673de09d123bc06913e5ef4051fd88777413a0e7b2a647c54369 (blue_score 623704575)",
+    "amount_sompi": 990000000,
+    "explorer": "https://explorer-tn10.kaspa.org/txs/4d977078cb294c54e6594ecf4b282f00d3d141bd11da6b9e85837793b2b7cf34"
   }
 ]

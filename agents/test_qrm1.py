@@ -18,44 +18,43 @@ def test_record_is_48_bytes_and_feed_matches_label():
     assert qrm1.FEED_PRICE.hex() == __import__("hashlib").sha256(b"quorum-feed:KAS$").hexdigest()
 
 
-def test_five_of_seven_accepted_and_price_read_back():
-    parsed = qrm1.verify(envelope([0, 2, 3, 5, 6]), PUBS, NOW + 10)
+def test_single_signer_accepted_and_price_read_back():
+    parsed = qrm1.verify(envelope([0]), PUBS[:1], NOW + 10)
     assert parsed["records"][0]["value"] == 2_580_000
 
 
-def test_four_of_seven_refused():
+def test_envelope_without_signature_refused():
     with pytest.raises(qrm1.Refusal):
-        qrm1.verify(envelope([0, 1, 2, 3]), PUBS, NOW)
+        qrm1.verify(envelope([]), PUBS[:1], NOW)
 
 
-def test_duplicate_signer_does_not_count_twice():
+def test_duplicate_signer_refused():
     msg = qrm1.price_message(0.0258, NOW)
-    sigs = [qrm1.sign_envelope(msg, i, KEYS[i]) for i in (0, 1, 2, 3)] + [qrm1.sign_envelope(msg, 0, KEYS[0])]
+    sigs = [qrm1.sign_envelope(msg, 0, KEYS[0])] * 2
     with pytest.raises(qrm1.Refusal):
-        qrm1.verify(qrm1.assemble(msg, sigs), PUBS, NOW)
+        qrm1.verify(qrm1.assemble(msg, sigs), PUBS[:1], NOW)
 
 
 def test_signature_by_wrong_key_is_not_counted():
     msg = qrm1.price_message(0.0258, NOW)
-    sigs = [qrm1.sign_envelope(msg, i, KEYS[i]) for i in (0, 1, 2, 3)] + [qrm1.sign_envelope(msg, 4, KEYS[0])]
     with pytest.raises(qrm1.Refusal):
-        qrm1.verify(qrm1.assemble(msg, sigs), PUBS, NOW)
+        qrm1.verify(qrm1.assemble(msg, [qrm1.sign_envelope(msg, 0, KEYS[3])]), PUBS[:1], NOW)
 
 
 def test_altered_price_invalidates_all_signatures():
-    env = bytearray(envelope([0, 1, 2, 3, 4]))
+    env = bytearray(envelope([0]))
     env[18 + 40] ^= 1
     with pytest.raises(qrm1.Refusal):
-        qrm1.verify(bytes(env), PUBS, NOW)
+        qrm1.verify(bytes(env), PUBS[:1], NOW)
 
 
 def test_stale_future_and_wrong_lane_refused():
     with pytest.raises(qrm1.Refusal):
-        qrm1.verify(envelope(range(5)), PUBS, NOW + 3601)
+        qrm1.verify(envelope([0]), PUBS[:1], NOW + 3601)
     with pytest.raises(qrm1.Refusal):
-        qrm1.verify(envelope(range(5)), PUBS, NOW - 1)
+        qrm1.verify(envelope([0]), PUBS[:1], NOW - 1)
     with pytest.raises(qrm1.Refusal):
-        qrm1.verify(envelope(range(5)), PUBS, NOW, lane=b"main")
+        qrm1.verify(envelope([0]), PUBS[:1], NOW, lane=b"main")
 
 
 def test_consensus_price_is_median_and_refuses_divergence_or_few_venues():

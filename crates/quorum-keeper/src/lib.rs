@@ -34,13 +34,12 @@ pub struct State {
 pub struct PriceBatch {
     pub price_e8: i64,
     pub timestamp: i64,
-    pub voters: Vec<i64>,
-    pub signatures: Vec<String>,
-    pub pubkeys: Vec<String>,
+    pub signature: String,
+    pub pubkey: String,
 }
 
 pub fn pubkeys_value(batch: &PriceBatch) -> ArtifactValue {
-    ArtifactValue::Array(batch.pubkeys.iter().map(|p| ArtifactValue::Bytes(hex::decode(p).unwrap())).collect())
+    ArtifactValue::Bytes(hex::decode(&batch.pubkey).unwrap())
 }
 
 pub fn compile(s: &State, oracles: ArtifactValue) -> SilAbiArtifact {
@@ -99,8 +98,7 @@ pub fn refresh_args(w: &Witness, b: &PriceBatch) -> Vec<ArtifactValue> {
         ArtifactValue::Int(w.depth as i64),
         ArtifactValue::Int(b.price_e8),
         ArtifactValue::Int(b.timestamp),
-        ArtifactValue::Array(b.voters.iter().map(|v| ArtifactValue::Int(*v)).collect()),
-        ArtifactValue::Array(b.signatures.iter().map(|s| ArtifactValue::Bytes(hex::decode(s).unwrap())).collect()),
+        ArtifactValue::Bytes(hex::decode(&b.signature).unwrap()),
     ]
 }
 
