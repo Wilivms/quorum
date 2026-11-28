@@ -1,0 +1,6 @@
+requests
+numpy
+pytest
+anthropic
+mcp
+python-dotenv
