@@ -106,7 +106,8 @@ pub fn build_payload_tx(
         outs.push(TransactionOutput::new(change, pay_to_address_script(&address_of(secret))));
     }
     let input = TransactionInput::new_with_mass(outpoint, vec![], 0, ComputeCommit::ComputeBudget(10.into()));
-    let tx = Transaction::new(1, vec![input], outs, 0, SUBNETWORK_ID_NATIVE, 0, payload);
+    let mut tx = Transaction::new(1, vec![input], outs, 0, SUBNETWORK_ID_NATIVE, 0, payload);
+    commit_storage_mass(&mut tx, vec![entry.clone()]);
     let signable = SignableTransaction::with_entries(tx, vec![entry]);
     Ok(sign(signable, keypair(secret)))
 }
@@ -115,5 +116,35 @@ impl Tn10 {
     pub async fn submit_raw(&self, tx: &Transaction) -> Result<String, String> {
         let id = self.rpc.submit_transaction(RpcTransaction::from(tx), false).await.map_err(|e| e.to_string())?;
         Ok(id.to_string())
+    }
+}
+
+pub fn commit_storage_mass(tx: &mut Transaction, entries: Vec<UtxoEntry>) {
+    use kaspa_consensus_core::config::params::TESTNET_PARAMS;
+    use kaspa_consensus_core::mass::MassCalculator;
+    let calc = MassCalculator::new_with_consensus_params(&TESTNET_PARAMS);
+    let m = calc
+        .calc_contextual_masses(&kaspa_consensus_core::tx::PopulatedTransaction::new(tx, entries))
+        .map(|c| c.storage_mass)
+        .unwrap_or(0);
+    tx.set_mass(m);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use kaspa_consensus_core::tx::TransactionId;
+
+    #[test]
+    fn a_small_output_commits_its_storage_mass() {
+        let secret = [3u8; 32];
+        let me = address_of(&secret);
+        let entry = UtxoEntry::new(100_000_000_000, pay_to_address_script(&me), 0, false, None);
+        let funding = (TransactionOutpoint::new(TransactionId::from_bytes([1; 32]), 0), entry.clone());
+        let signed = build_payload_tx(&secret, funding, vec![(me.clone(), 20_000_000)], 1_000_000, vec![]).unwrap();
+        let mut expected = signed.tx.clone();
+        commit_storage_mass(&mut expected, vec![entry]);
+        assert!(expected.mass() > 0);
+        assert_eq!(signed.tx.mass(), expected.mass(), "la masse de stockage engagée doit être celle que le consensus calcule");
     }
 }

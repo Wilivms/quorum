@@ -26,7 +26,7 @@ Les commits et les pushs se font depuis la machine de Wiliams, avec sa config gi
 - Collar mensuel sur le revenu du mineur : plancher 80 %, plafond environ 113 % d'une base qui suit l'émission. Collatéral 0,6 × H. Plancher à 60 % en vague d'ASIC.
 - Réglé en KAS sur la moyenne de 30 jours.
 - Contrepartie : un coffre plafonné à 25 % d'exposition, en tranches junior et senior.
-- Le hashrate et H sont lus dans le consensus par un covenant accumulateur. Les oracles, à 5 sur 7 avec caution, ne signent que le prix.
+- Le hashrate et H sont lus dans le consensus par un covenant accumulateur. Le prix KAS/USD vient d'une seule source signée derrière l'interface PriceFeed (ORACLE_KEY_1), décision du 28/11 à 14 h ; le quorum 5 sur 7 est hors périmètre.
 
 ## Règles
 - **Aucun chiffre sans test ou source.**
@@ -57,13 +57,15 @@ Les commits et les pushs se font depuis la machine de Wiliams, avec sa config gi
 - Silverscript `v1.0.2` (commit 7eb04634). Crates kaspa 2.1.0, dont `kaspa-wrpc-client`, et `kaspa-txscript` 2.2.0.
 - Mac arm64 : la première compilation est longue, lance-la tout de suite.
 - TN10 :
-  - wRPC `wss://photon-10.kaspa.red/kaspa/testnet-10/wrpc/borsh`, ou le resolver par défaut ;
+  - wRPC : le resolver par défaut (l'URL photon-10 en dur boucle sur une redirection 308) ;
   - API REST https://api-tn10.kaspa.org ;
   - explorateur https://explorer-tn10.kaspa.org.
 - Le prix vient du mainnet. Le hashrate lu par l'accumulateur est celui du réseau où il tourne.
 
 ## Pièges déjà rencontrés
-- Une sortie de valeur 0 est interdite. Un UTXO de covenant recréé à chaque tour garde une vraie valeur (10 KAS).
+- Une sortie de valeur 0 est interdite. Un UTXO de covenant recréé à chaque tour garde une vraie valeur (10 KAS), et ne paie jamais les frais : le keeper les paie depuis sa propre entrée.
+- Les transactions v1 engagent leur masse de stockage (`set_mass`) : la calculer avec `MassCalculator`, sinon `WrongMass`.
+- Le blue_work de TN10 est minuscule (environ 2e15) : constantes de l'accumulateur différentes du mainnet.
 - Lock time : 4 ou plus. Budget par entrée : budget × 10 000 + 9 999 unités. Frais : 100 sompi par gramme.
 - Les sorties de genèse passent par `populate_genesis_covenants` et ne comptent pas dans `OpAuthOutputCount`.
 - Pour lire l'état d'une entrée, son script de rachat doit être dans la sigscript.

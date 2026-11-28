@@ -1,17 +1,17 @@
 {
-  "covenant_id": "d2dbb1009e0b38ad3b3efb9872f4c01c0047c1d7e197cf99d6e941eb61438711",
-  "txid": "026a9ec2a76e294a98c7c1efca44e00c4b3111a51e48628166d2b774f3121e71",
+  "covenant_id": "1ae9045a9b7578d56472ae9f303ecb71b09d13810136cf08cfb72bd641afb151",
+  "txid": "ca8e9e12757ec79df161070f19b7d2d57a81923db288961d63619bff1b8e7c68",
   "index": 0,
-  "value": 980000000,
+  "value": 1000000000,
   "state": {
-    "ts": 1795871955695,
-    "work": 34306042455,
-    "blue_score": 623708165,
-    "sum_dt": 93,
-    "sum_h_dt": 789129233568,
-    "last_h": 8485260576,
-    "sum_p_dt": 240777000,
-    "sum_hp_dt": 20430554433,
-    "last_price": 2589000
+    "ts": 1795873287357,
+    "work": 34306606924,
+    "blue_score": 623721573,
+    "sum_dt": 49,
+    "sum_h_dt": 425412710744,
+    "last_h": 8681892056,
+    "sum_p_dt": 126616000,
+    "sum_hp_dt": 10992664361,
+    "last_price": 2584000
   }
 }

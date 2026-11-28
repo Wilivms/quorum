@@ -73,8 +73,8 @@ def is_wave(hashrate: np.ndarray, i: int) -> bool:
 
 
 def payoffs(r: np.ndarray, q: np.ndarray, floor: float, cap: float) -> tuple[np.ndarray, np.ndarray]:
-    put = np.maximum(floor - r, 0) / q
-    call = np.maximum(r - cap, 0) / q
+    put = DECAY * np.maximum(floor - r, 0) / q
+    call = DECAY * np.maximum(r - cap, 0) / q
     return put, call
 
 
@@ -154,6 +154,18 @@ def cap_for(win: dict, floor: float) -> float:
 def coverage(win: dict, floor: float, cap: float) -> float:
     put, call = payoffs(win["r"], win["q"], floor, cap)
     return float(put.max())
+
+
+def miner_stats(win: dict, floor: float, cap: float) -> dict:
+    put, call = payoffs(win["r"], win["q"], floor, cap)
+    revenue = DECAY * win["r"] / win["q"]
+    hedged = np.minimum(np.maximum(win["r"], floor), cap)
+    return {
+        "worst_month_unhedged": float(win["r"].min()),
+        "worst_month_hedged": float(hedged.min()),
+        "cost_share_of_revenue": float((call - put).mean() / revenue.mean()),
+        "windows": int(len(win["r"])),
+    }
 
 
 @dataclass

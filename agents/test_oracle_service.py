@@ -32,3 +32,8 @@ def test_source_refuses_when_venues_diverge():
     src = oracle_service.SignedSource(KEY, lambda: {"a": 0.0258, "b": 0.0300, "c": 0.0259})
     with pytest.raises(qrm1.Refusal):
         src.quote(NOW)
+
+
+def test_a_lasting_move_is_signed_once_enough_time_has_passed():
+    src = oracle_service.SignedSource(KEY, venues(0.0340), last_price=0.0258, last_ts=NOW - 3 * 3600)
+    assert src.quote(NOW)[0] == pytest.approx(0.0340)

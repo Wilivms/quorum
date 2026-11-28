@@ -15,6 +15,7 @@ pub const LO_BYTES: i64 = 2;
 pub const MS_PER_UNIT: i64 = 1000;
 pub const K100: i64 = 1318359;
 pub const FEE: u64 = 10_000_000;
+pub const JUMP_WINDOW: i64 = 3600;
 pub const COMPUTE_BUDGET: u16 = 500;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, Deserialize)]
@@ -44,7 +45,7 @@ pub fn pubkeys_value(batch: &PriceBatch) -> ArtifactValue {
 
 pub fn compile(s: &State, oracles: ArtifactValue) -> SilAbiArtifact {
     let mut args: Vec<ArtifactValue> =
-        [s.ts, s.work, s.blue_score, s.sum_dt, s.sum_h_dt, s.last_h, s.sum_p_dt, s.sum_hp_dt, s.last_price, LO_BYTES, MS_PER_UNIT, K100]
+        [s.ts, s.work, s.blue_score, s.sum_dt, s.sum_h_dt, s.last_h, s.sum_p_dt, s.sum_hp_dt, s.last_price, LO_BYTES, MS_PER_UNIT, K100, JUMP_WINDOW]
             .into_iter()
             .map(ArtifactValue::Int)
             .collect();
@@ -67,7 +68,7 @@ pub fn expected_next(prev: &State, w: &Witness, batch: &PriceBatch) -> State {
         let dt = (w.ts as i64 - prev.ts) / MS_PER_UNIT;
         let dw = work - prev.work;
         assert!(dw > 0, "Δwork nul : attendre quelques minutes entre deux relevés");
-        let h = subsidy * dt * K100 / dw / 100;
+        let h = (subsidy * K100 / 100) * dt / dw;
         next.sum_dt = prev.sum_dt + dt;
         next.sum_h_dt = prev.sum_h_dt + h * dt;
         next.last_h = h;
@@ -75,12 +76,6 @@ pub fn expected_next(prev: &State, w: &Witness, batch: &PriceBatch) -> State {
         next.sum_hp_dt = prev.sum_hp_dt + (batch.price_e8 * (h / 1000) / 100_000) * dt;
     }
     next
-}
-
-pub fn storage_mass_one_to_one(value_in: u64, value_out: u64) -> u64 {
-    const C: u64 = 1_000_000_000_000;
-    const P2: u64 = 4;
-    (C * P2 / value_out).saturating_sub(C * P2 / value_in)
 }
 
 pub fn refresh_args(w: &Witness, b: &PriceBatch) -> Vec<ArtifactValue> {
@@ -103,6 +98,13 @@ pub fn refresh_args(w: &Witness, b: &PriceBatch) -> Vec<ArtifactValue> {
     ]
 }
 
+pub struct Payer {
+    pub secret: [u8; 32],
+    pub outpoint: TransactionOutpoint,
+    pub entry: kaspa_consensus_core::tx::UtxoEntry,
+}
+
+#[allow(clippy::too_many_arguments)]
 pub fn refresh_tx(
     outpoint: TransactionOutpoint,
     prev: &State,
@@ -110,22 +112,33 @@ pub fn refresh_tx(
     w: &Witness,
     b: &PriceBatch,
     covenant: Hash,
-    value_in: u64,
-    value_out: u64,
+    value: u64,
+    payer: &Payer,
 ) -> Transaction {
+    use kaspa_consensus_core::hashing::sighash_type::SIG_HASH_ALL;
+    use kaspa_consensus_core::tx::{MutableTransaction, UtxoEntry};
     let acc_in = compile(prev, pubkeys_value(b));
     let acc_out = compile(next, pubkeys_value(b));
     let name = acc_in.contracts.keys().next().unwrap().clone();
     let mut sig = encode_contract_entry_sig_script(&acc_in, &name, "refresh", &refresh_args(w, b)).expect("sigscript");
     sig.extend(kaspa_txscript::script_builder::ScriptBuilder::new().add_data(&bytecode(&acc_in)).unwrap().drain());
-    let input = TransactionInput::new_with_mass(outpoint, sig, 0, ComputeCommit::ComputeBudget(COMPUTE_BUDGET.into()));
-    let output = TransactionOutput::with_covenant(
-        value_out,
+    let acc_input = TransactionInput::new_with_mass(outpoint, sig, 0, ComputeCommit::ComputeBudget(COMPUTE_BUDGET.into()));
+    let pay_input = TransactionInput::new_with_mass(payer.outpoint, vec![], 0, ComputeCommit::ComputeBudget(10.into()));
+    let continuation = TransactionOutput::with_covenant(
+        value,
         kaspa_txscript::pay_to_script_hash_script(&bytecode(&acc_out)),
         Some(CovenantBinding::new(0, covenant)),
     );
-    let mut tx = Transaction::new(1, vec![input], vec![output], 0, SUBNETWORK_ID_NATIVE, 0, vec![]);
-    tx.set_mass(storage_mass_one_to_one(value_in, value_out));
+    let payer_addr = quorum_tx::client::address_of(&payer.secret);
+    let change = TransactionOutput::new(payer.entry.amount - FEE, kaspa_txscript::pay_to_address_script(&payer_addr));
+    let mut tx = Transaction::new(1, vec![acc_input, pay_input], vec![continuation, change], 0, SUBNETWORK_ID_NATIVE, 0, vec![]);
+    let acc_entry = UtxoEntry::new(value, kaspa_txscript::pay_to_script_hash_script(&bytecode(&acc_in)), 0, false, Some(covenant));
+    let entries = vec![acc_entry, payer.entry.clone()];
+    quorum_tx::client::commit_storage_mass(&mut tx, entries.clone());
+    let mutable = MutableTransaction::with_entries(tx, entries);
+    let pay_sig = kaspa_consensus_core::sign::sign_input(&mutable.as_verifiable(), 1, &payer.secret, SIG_HASH_ALL);
+    let mut tx = mutable.tx;
+    tx.inputs[1].signature_script = pay_sig;
     tx.finalize();
     tx
 }

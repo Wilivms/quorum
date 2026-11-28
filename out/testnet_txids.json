@@ -58,5 +58,29 @@
     "purpose": "relevé de l'accumulateur au bloc cce354dba91f11147518174d774a1edc387cd53eaed70e76f26abae66576a626 (blue_score 623708165)",
     "amount_sompi": 980000000,
     "explorer": "https://explorer-tn10.kaspa.org/txs/026a9ec2a76e294a98c7c1efca44e00c4b3111a51e48628166d2b774f3121e71"
+  },
+  {
+    "txid": "481c00118bb1602c06b310b8ff7e615d8260f1303f7334edd654dfe36785e111",
+    "purpose": "financement de KEEPER_KEY",
+    "amount_sompi": 5000000000,
+    "explorer": "https://explorer-tn10.kaspa.org/txs/481c00118bb1602c06b310b8ff7e615d8260f1303f7334edd654dfe36785e111"
+  },
+  {
+    "txid": "ea0cb388f1f0fd7b5c304d87ee346e30282f67e423a2287136a10a45f8914c33",
+    "purpose": "création du covenant accumulateur (genèse, 10 KAS)",
+    "amount_sompi": 1000000000,
+    "explorer": "https://explorer-tn10.kaspa.org/txs/ea0cb388f1f0fd7b5c304d87ee346e30282f67e423a2287136a10a45f8914c33"
+  },
+  {
+    "txid": "e94d4ead17623485ee580fc458380858b8e1190c5f38a098a146ac76b37719ce",
+    "purpose": "relevé de l'accumulateur au bloc 25215c05a8f292eda918a3dcbd243a3055e6f4ff89f237e87768e5c33d498c4c (blue_score 623721086), frais payés par KEEPER",
+    "amount_sompi": 1000000000,
+    "explorer": "https://explorer-tn10.kaspa.org/txs/e94d4ead17623485ee580fc458380858b8e1190c5f38a098a146ac76b37719ce"
+  },
+  {
+    "txid": "ca8e9e12757ec79df161070f19b7d2d57a81923db288961d63619bff1b8e7c68",
+    "purpose": "relevé de l'accumulateur au bloc 52c28a695df5c0bdb4dac3e234e27e2ec83203b1bc81236def6c3f3975f0788a (blue_score 623721573), frais payés par KEEPER",
+    "amount_sompi": 1000000000,
+    "explorer": "https://explorer-tn10.kaspa.org/txs/ca8e9e12757ec79df161070f19b7d2d57a81923db288961d63619bff1b8e7c68"
   }
 ]

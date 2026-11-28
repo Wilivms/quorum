@@ -11,7 +11,7 @@ The part built and tested today is the trust-minimised core: a covenant accumula
 
 ## The idea
 
-A miner is paid in KAS. Its income depends on the KAS price and on how much hashrate competes for the same block rewards. In 3.7 years of history its worst month fell to 59 % of a normal month. The collar keeps a month's income between 80 % and about 113 % of a base that follows emission (60 % floor during an ASIC wave), settled in KAS on the 30-day average.
+A miner is paid in KAS. Its income depends on the KAS price and on how much hashrate competes for the same block rewards. Over the 1 317 overlapping 30-day windows from March 2023 to November 2026, the worst month fell to 58 % of its base in calm periods and to 35 % during the 2023 ASIC wave (`agents/pricing.py`, `miner_stats`). The collar keeps a month's income between 80 % and 115.4 % of a base that follows emission (floor 60 % during an ASIC wave), settled in KAS on the 30-day average. On the same history it costs the miner 0.62 % of revenue in calm periods (0.77 % in a wave).
 
 The hashrate side of that contract must not depend on anyone's word, so it is read on-chain. That is what the accumulator does.
 
@@ -20,47 +20,52 @@ The hashrate side of that contract must not depend on anyone's word, so it is re
 ### 1. Accumulator covenant (`contracts/accumulator.sil`, Silverscript)
 On each refresh the contract:
 1. calls `OpChainblockSeqCommit(block)` for a chain block (consensus refuses blocks older than the finality window);
-2. rebuilds that commitment from a witness: a miner-payload leaf (merged block hash, `blue_work`, coinbase payload), a Merkle path, the mergeset context (parent timestamp, DAA score, blue score), the activity root and the parent commitment, all with keyed BLAKE3 as in KIP-21;
-3. reads the subsidy from the coinbase payload and the cumulative work from `blue_work`;
-4. computes `H = subsidy × Δt × K / Δwork` (KAS earned per hashrate unit and day), and accumulates `Σ H·Δt`, `Σ price·Δt`, `Σ price·H·Δt` in its own state, so a missed refresh loses detail but not the average;
-5. verifies a signed price (QRM1 envelope, one signer behind a `PriceFeed` interface) and a circuit breaker that refuses a price jump above 20 % between refreshes;
-6. forces the next state into the continuation output and refuses to leak funds.
+2. rebuilds that commitment from a witness: the miner-payload leaf of the block's **selected parent** (leaf 0 of the mergeset, enforced by the Merkle path), its `blue_work` and coinbase payload, the mergeset context (selected parent timestamp, DAA score, blue score), the activity root and the parent commitment, all with keyed BLAKE3 as in KIP-21. Using the selected parent pairs its `blue_work` with its own timestamp;
+3. reads the subsidy from the coinbase payload and the cumulative work from `blue_work`, without its `loBytes` low bytes;
+4. computes `H = (subsidy × k100 / 100) × Δt / Δwork` (KAS earned per hashrate unit and day), and accumulates `Σ H·Δt`, `Σ price·Δt`, `Σ price·H·Δt` in its own state, so a missed refresh loses detail but not the average;
+5. verifies a signed price (QRM1 envelope, one signer behind a `PriceFeed` interface) and a circuit breaker: at most 20 % per `jumpWindow` (one hour on TN10), so a lasting move goes through after enough time instead of locking the accumulator;
+6. requires exactly one continuation output, at index 0, bound to the same covenant and carrying the next state, with at least the input value: the covenant never pays fees (the keeper pays them from its own input).
 
 The witness builder (`crates/quorum-tx/src/witness.rs`) recomputes the exact consensus commitment. On TestConsensus it matches the block headers, and on TN10 it matched the real commitments, including blocks with a 4-block mergeset (Merkle path of depth 2).
 
 ### 2. Tests in real consensus (`tests/accumulator.rs`)
 Every case is validated by the node mempool path and then inside a block (TestConsensus).
-- Accepted: honest refreshes, state following the chain, a block proven through a Merkle path of depth 1 (both leaves).
-- Refused: forged `blue_work`; forged subsidy; invented merged block; forged timestamp; inflated `H` in the next state; inflated `ΣH·Δt`; one sompi diverted; a refresh older than the state; a block older than the finality window (`BlockIsTooDeep`); a price signed by another key; a price different from the signed one; a stale signed price; a 30 % price jump (circuit breaker).
+- Accepted: honest refreshes, state following the chain, the selected parent proven through a Merkle path of depth 1, a refresh after a long interval (no overflow), a lasting 30 % price move after several breaker windows.
+- Refused: forged `blue_work`; forged subsidy; invented merged block; a mergeset leaf other than the selected parent; forged timestamp; inflated `H` in the next state; inflated `ΣH·Δt`; one sompi taken from the covenant; a second covenant output with a forged state; a continuation without the covenant binding; a refresh older than the state; a block older than the finality window (`BlockIsTooDeep`); a price signed by another key; a price different from the signed one; a stale signed price; a 30 % price jump within one breaker window.
+- 2 068 hostile mutants of an honest refresh (every byte of the signature script and of the output script, and the output value): none accepted.
 - The QRM1 vector produced by the Python signer is read identically by the Rust test (same digest, valid BIP340 signature).
+- 13 tests in `tests/accumulator.rs`, 5 unit tests in `quorum-tx` (network guard, Merkle paths, mergeset order on 192 bits, committed storage mass).
 
 Run: `cargo test --release -p quorum-tests --test accumulator`
 
-### 3. Price agent and signed feed (`agents/`, Python, 29 tests)
+### 3. Price agent and signed feed (`agents/`, Python, 32 tests)
 - `data.py`: re-downloads KAS/USDT daily closes (Gate.io) and the network hashrate (api.kaspa.org).
-- `pricing.py`: computes `H` from emission and hashrate (matches the node's 1.9445 KAS block reward to 0.5 %), the regime (ASIC wave if hashrate +25 % in 30 days), and the cap that gives the vault a 1 %/month expected gain. The cap is computed on the history and on a jump-diffusion model, and **the lowest of the two is published**. Losses are counted in KAS at the average settlement price. On 27 Nov: floor 80 %, cap 115.6 % (history) vs 126.6 % (model); the put never needed more than 0.29 × H of collateral in history.
+- `pricing.py`: computes `H` from emission and hashrate (matches the node's 1.9445 KAS block reward to 0.5 %), the regime (ASIC wave if hashrate +25 % in 30 days), and the cap that gives the vault a 1 %/month expected gain. The cap is computed on the history and on a jump-diffusion model, and **the lowest of the two is published**. Losses are counted in KAS at the average settlement price. On 27 Nov: floor 80 %, cap 115.4 % (history) vs 126.4 % (model). On the history the put never needed more than 0.28 × H of collateral in calm windows and 0.32 × H in wave windows, against 0.6 × H posted.
 - `qrm1.py`, `bip340.py`: our oracle envelope `QRM1` (not to be confused with the official KCC-1 standard) and a pure-Python BIP340 checked against the official test vector.
-- `oracle_service.py`: the single signed price source, with a median over three venues, a refusal on divergence, and the jump circuit breaker.
+- `oracle_service.py`: the single signed price source, with a median over three venues, a refusal on divergence, and the same circuit breaker as the contract (20 % per hour).
 
 ### 4. TN10 (`crates/quorum-tx`, `crates/quorum-keeper`)
 A Rust transaction layer over wRPC (network id checked before every send, mainnet addresses refused, every transaction logged to `out/testnet_txids.json`), a covenant deployer and a keeper that builds the witness from node RPC and refreshes the accumulator.
 
-Transactions (explorer links are in `out/testnet_txids.json`):
-- first anchor: `7a9bab2a4c3e8be907da715c8019aaa7c9cbc0714aa9b5e3f211dd4f623f3255`
-- accumulator covenant (TN10 parameters), created: [`d38e730e…`](https://explorer-tn10.kaspa.org/txs/d38e730e4f0961fed20f9317d0913dd60c1214ceb89b8e8fc664ffc009539d02)
-- first refresh, bootstraps the state from a real chain block: [`3b005896…`](https://explorer-tn10.kaspa.org/txs/3b00589659cff04360fbceb0a2be36b1bfb3bfe75d2162d26fc568600fba5af1)
-- second refresh, 93 s later: the script derives H from the consensus work and subsidy, and accumulates price and price·H: [`026a9ec2…`](https://explorer-tn10.kaspa.org/txs/026a9ec2a76e294a98c7c1efca44e00c4b3111a51e48628166d2b774f3121e71)
-  (state read back: Δt = 93 s, `last_h` = 8 485 260 576 sompi per 1 kH/s-day, implied TN10 hashrate about 28 MH/s)
+Transactions (all in `out/testnet_txids.json`, each with its explorer link; abandoned ones carry a `note`):
+- first anchor: [`7a9bab2a…`](https://explorer-tn10.kaspa.org/txs/7a9bab2a4c3e8be907da715c8019aaa7c9cbc0714aa9b5e3f211dd4f623f3255)
+- keeper funded: [`481c0011…`](https://explorer-tn10.kaspa.org/txs/481c00118bb1602c06b310b8ff7e615d8260f1303f7334edd654dfe36785e111)
+- accumulator covenant `1ae9045a…`, created: [`ea0cb388…`](https://explorer-tn10.kaspa.org/txs/ea0cb388f1f0fd7b5c304d87ee346e30282f67e423a2287136a10a45f8914c33)
+- first refresh, bootstraps the state from a real chain block: [`e94d4ead…`](https://explorer-tn10.kaspa.org/txs/e94d4ead17623485ee580fc458380858b8e1190c5f38a098a146ac76b37719ce)
+- second refresh, 49 s later: the script derives H from the consensus work and subsidy, and accumulates price and price·H: [`ca8e9e12…`](https://explorer-tn10.kaspa.org/txs/ca8e9e12757ec79df161070f19b7d2d57a81923db288961d63619bff1b8e7c68)
+  (state: Δt = 49 s, `last_h` = 8 681 892 056 sompi per 1 kH/s-day, implied TN10 hashrate about 27 MH/s; the covenant keeps its 10 KAS, the keeper paid 0.1 KAS per refresh)
 
-Earlier covenant deployments in that file (four, before the last) were abandoned. The first used a mainnet scaling constant that gives 0 on TN10, whose `blue_work` is tiny; the next two used units too coarse for TN10's roughly 35 MH/s. The TN10 contract is parameterised at construction (`loBytes`, `msPerUnit`, `k100`). Mainnet values would be `loBytes=7`, 100 TH/s unit, `k100=119904`.
+Five earlier covenant deployments in that file were abandoned, each with its reason in its `note`: mainnet scaling on TN10's tiny `blue_work`, units too coarse, the 5-of-7 version replaced by the single source, and the pre-review contract. The contract is parameterised at construction (`loBytes`, `msPerUnit`, `k100`, `jumpWindow`). TN10 uses `loBytes=2`, a 1 kH/s unit, `k100=1318359`. Mainnet would use `loBytes=7`, a 100 TH/s unit, `k100=119904`, which no TN10 transaction has exercised.
 
 ## Decisions and limits
 
 - Single price source (jury decision at 14:00): the 5-of-7 oracle quorum, the bond, the second quorum and the oracle fees are out of scope. See `docs/DECISIONS.md`.
 - The accumulator reads the hashrate of the network it runs on. TN10's hashrate is not Kaspa mainnet's.
-- Not built today: the collar contracts (put and call on the accumulator), the senior/junior vault, the coinbase router, the advisor and supervisor agents, the paid MCP server. The risk model and the backtests exist as design notes and as the price agent above.
+- Not built yet: the collar contracts (put and call on the accumulator), the senior/junior vault, the coinbase router, the advisor and supervisor agents, the paid MCP server. The risk model and the backtests exist as design notes and as the price agent above.
 - Data: one ASIC wave in the history; the 5 % cost of hashrate rental used in the manipulation analysis is an assumption.
 - The AI never holds a key and never spends. Nothing in this repository gives an agent signing authority.
+- The time-weighted price sums use the price signed at each refresh for the whole interval since the previous one, so a keeper that only refreshes at chosen moments can tilt the average. Anyone can refresh, and frequent refreshes bound the effect; it is not tested yet.
+- The hashrate is estimated from `blue_work`, which counts blue blocks only; red blocks' work is left out.
 
 ## A risk specific to Quorum
 
@@ -78,7 +83,7 @@ Our miners would vote the price (in the KSD design) and also buy protection, so 
 
 ```
 contracts/    accumulator.sil
-crates/       quorum-tx (wRPC, witness builder), quorum-keeper (deploy, refresh)
+crates/       quorum-tx (wRPC, witness builder, fund), quorum-keeper (deploy, refresh)
 tests/        TestConsensus tests for the accumulator
 agents/       data, price agent, QRM1, signed price source (pytest)
 interfaces/   QRM1 reference vector

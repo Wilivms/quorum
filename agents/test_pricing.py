@@ -62,9 +62,30 @@ def test_plan_is_deterministic():
 def test_losses_are_counted_in_kas_at_average_price():
     r, q = np.array([0.0]), np.array([0.5])
     put, _ = pricing.payoffs(r, q, 0.8, 1.1)
-    assert put[0] == pytest.approx(1.6)
+    assert put[0] == pytest.approx(1.6 * pricing.DECAY)
 
 
 def test_gap_days_are_interpolated_in_log_space():
     out = pricing.fill_gaps({"2026-01-01": 1.0, "2026-01-03": 4.0})
     assert out["2026-01-02"] == pytest.approx(2.0)
+
+
+def test_put_payoff_in_kas_matches_its_definition():
+    h0, p0 = 540.0, 0.027
+    hp0 = h0 * p0
+    base = hp0 * pricing.DECAY
+    r, q, floor = 0.5, 0.8, 0.8
+    avg_hp, avg_p = r * base, q * p0
+    put_kas = max(floor * base - avg_hp, 0) / avg_p
+    put, _ = pricing.payoffs(np.array([r]), np.array([q]), floor, 9)
+    assert put[0] * h0 == pytest.approx(put_kas)
+
+
+def test_miner_stats_on_history_calm_regime():
+    p = pricing.plan(SERIES)
+    hist = pricing.history_windows(SERIES)
+    sel = {k: v[~hist["wave"]] for k, v in hist.items()}
+    st = pricing.miner_stats(sel, p.floor_ratio, p.cap_ratio)
+    assert st["worst_month_hedged"] == pytest.approx(0.8)
+    assert st["worst_month_unhedged"] < 0.8
+    assert 0 < st["cost_share_of_revenue"] < 0.05

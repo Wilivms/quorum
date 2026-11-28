@@ -23,14 +23,24 @@ async fn main() {
     let next = expected_next(&saved.state, &w, &batch);
     let covenant = Hash::from_str(&saved.covenant_id).unwrap();
     let outpoint = TransactionOutpoint::new(Hash::from_str(&saved.txid).unwrap(), saved.index);
-    let tx: Transaction = refresh_tx(outpoint, &saved.state, &next, &w, &batch, covenant, saved.value, saved.value - FEE);
+    let vars = quorum_tx::env::load(Path::new(".env"));
+    let keeper = quorum_tx::env::secret(&vars, "KEEPER_KEY").unwrap();
+    let (pay_outpoint, pay_entry) = tn
+        .utxos(&quorum_tx::client::address_of(&keeper))
+        .await
+        .unwrap()
+        .into_iter()
+        .max_by_key(|(_, e)| e.amount)
+        .expect("KEEPER sans UTXO : le financer d'abord");
+    let payer = Payer { secret: keeper, outpoint: pay_outpoint, entry: pay_entry };
+    let tx: Transaction = refresh_tx(outpoint, &saved.state, &next, &w, &batch, covenant, saved.value, &payer);
     if std::env::var("DRYRUN").is_ok() {
-        dry_run(&tx, &saved, &batch, x, header_commit);
+        dry_run(&tx, &saved, &batch, x, header_commit, payer.entry.clone());
         return;
     }
     let txid = tn.submit_raw(&tx).await.expect("envoi");
-    ledger::record(Path::new("out/testnet_txids.json"), &txid, &format!("relevé de l'accumulateur au bloc {x} (blue_score {})", cb.blue_score), saved.value - FEE).unwrap();
-    store::save(&store::Saved { txid: txid.clone(), index: 0, value: saved.value - FEE, state: next, ..saved });
+    ledger::record(Path::new("out/testnet_txids.json"), &txid, &format!("relevé de l'accumulateur au bloc {x} (blue_score {}), frais payés par KEEPER", cb.blue_score), saved.value).unwrap();
+    store::save(&store::Saved { txid: txid.clone(), index: 0, value: saved.value, state: next, ..saved });
     println!("tx {txid}\nétat {next:?}");
 }
 
@@ -45,13 +55,13 @@ impl kaspa_txscript::SeqCommitAccessor for Accessor {
     }
 }
 
-fn dry_run(tx: &Transaction, saved: &store::Saved, batch: &PriceBatch, x: Hash, commit: Hash) {
+fn dry_run(tx: &Transaction, saved: &store::Saved, batch: &PriceBatch, x: Hash, commit: Hash, payer_entry: kaspa_consensus_core::tx::UtxoEntry) {
     use kaspa_consensus_core::hashing::sighash::SigHashReusedValuesUnsync;
     use kaspa_consensus_core::tx::{PopulatedTransaction, UtxoEntry, VerifiableTransaction};
     use kaspa_txscript::{caches::Cache, covenants::CovenantsContext, EngineCtx, EngineFlags, TxScriptEngine};
     let acc = compile(&saved.state, pubkeys_value(batch));
     let entry = UtxoEntry::new(saved.value, kaspa_txscript::pay_to_script_hash_script(&bytecode(&acc)), 0, false, Some(Hash::from_str(&saved.covenant_id).unwrap()));
-    let populated = PopulatedTransaction::new(tx, vec![entry]);
+    let populated = PopulatedTransaction::new(tx, vec![entry, payer_entry]);
     let cov = CovenantsContext::from_tx(&populated).expect("contexte covenant");
     let acc_fn = Accessor(x, commit);
     let reused = SigHashReusedValuesUnsync::new();
