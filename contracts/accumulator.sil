@@ -13,7 +13,7 @@ contract Accumulator(int initTs, int initWork, int initBlueScore, int initSumDt,
 
     int constant MAX_DEPTH = 6;
     int constant MAX_HI = 8;
-    int constant FEE = 100000;
+    int constant FEE = 10000000;
     int constant QUORUM = 5;
     int constant SEATS = 7;
     int constant MAX_PRICE_AGE = 3600;

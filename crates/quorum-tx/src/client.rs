@@ -110,3 +110,10 @@ pub fn build_payload_tx(
     let signable = SignableTransaction::with_entries(tx, vec![entry]);
     Ok(sign(signable, keypair(secret)))
 }
+
+impl Tn10 {
+    pub async fn submit_raw(&self, tx: &Transaction) -> Result<String, String> {
+        let id = self.rpc.submit_transaction(RpcTransaction::from(tx), false).await.map_err(|e| e.to_string())?;
+        Ok(id.to_string())
+    }
+}

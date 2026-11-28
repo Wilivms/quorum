@@ -215,7 +215,6 @@ pub fn refresh_tx(
     let acc_out = acc_at(next);
     let mut sig = sigscript(&acc_in, "refresh", &refresh_args(w, p));
     sig.extend(push_data(&bytecode(&acc_in)));
-    let _ = value_in;
     let input = TransactionInput::new_with_mass(outpoint, sig, 0, ComputeCommit::ComputeBudget(500.into()));
     let output = TransactionOutput::with_covenant(
         value_out,
@@ -223,6 +222,7 @@ pub fn refresh_tx(
         Some(CovenantBinding::new(0, Hash::from_bytes(COV))),
     );
     let mut tx = Transaction::new(1, vec![input], vec![output], 0, SUBNETWORK_ID_NATIVE, 0, vec![]);
+    tx.set_mass((4_000_000_000_000u64 / value_out).saturating_sub(4_000_000_000_000u64 / value_in));
     tx.finalize();
     tx
 }

@@ -3885,6 +3885,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "quorum-keeper"
+version = "0.1.0"
+dependencies = [
+ "hex",
+ "kaspa-addresses",
+ "kaspa-consensus-core",
+ "kaspa-hashes",
+ "kaspa-rpc-core",
+ "kaspa-seq-commit",
+ "kaspa-smt",
+ "kaspa-txscript",
+ "quorum-tx",
+ "secp256k1",
+ "serde",
+ "serde_json",
+ "silverscript-abi",
+ "silverscript-lang",
+ "tokio",
+]
+
+[[package]]
 name = "quorum-tests"
 version = "0.1.0"
 dependencies = [

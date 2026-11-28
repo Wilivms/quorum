@@ -179,7 +179,7 @@ async fn attacks_are_refused() {
     honest.sum_h_dt += 1;
     { let t = e.tx_for(&good, Some(honest), e.value - 100_000); refused(&mut e, t, "somme H·dt gonflée").await; }
 
-    { let t = e.tx_for(&good, None, e.value - 100_001); refused(&mut e, t, "un sompi détourné").await; }
+    { let t = e.tx_for(&good, None, e.value - 10_000_001); refused(&mut e, t, "un sompi détourné").await; }
 
     let older = e.witness(2);
     { let t = e.tx_for(&older, None, e.value - 100_000); refused(&mut e, t, "relevé plus ancien que l'état").await; }
