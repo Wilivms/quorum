@@ -36,7 +36,10 @@ Les commits et les pushs se font depuis la machine de Wiliams, avec sa config gi
 - **Chaque contrat est testé en TestConsensus** (validation mempool, puis bloc) : usage honnête accepté, attaques refusées, mutants hostiles, et balayage de 31 jours pour tout ce qui dépend du temps.
 - **Une seule compilation cargo à la fois** sur une même machine.
 - **Clés** : lues dans `.env` (non suivi), jamais dans un fichier suivi, jamais affichées, jamais sur GitHub.
-- **Envoi sur TN10** : demande un accord explicite avant chaque envoi, en affichant montant, sorties et payload.
+- **Envoi sur TN10** : accord permanent de Wiliams (28/11), sans demande à chaque envoi, aux conditions suivantes :
+  - uniquement sur testnet-10 : vérifier l'identifiant du réseau avant chaque envoi et refuser toute adresse `kaspa:` du mainnet (`quorum-tx::network`) ;
+  - noter chaque transaction (txid, but, montant, lien d'explorateur) dans `out/testnet_txids.json` (`quorum-tx::ledger`) ;
+  - jamais de clé affichée ni commitée.
 - **L'IA ne tient aucune clé et ne dépense jamais.** Le superviseur peut seulement bloquer. Le MCP renvoie des devis et des transactions non signées.
 - **Ne touche pas au deck.**
 - **Vocabulaire interdit** : « assureurs », « primes encaissées », « plancher à 90 % », « APY d'assureur », « collatéral de 300 KAS ».
