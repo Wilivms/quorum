@@ -5,7 +5,7 @@ edition = "2021"
 
 [dependencies]
 quorum-tx = { path = "../quorum-tx" }
-silverscript-lang = { git = "https://github.com/kaspanet/silverscript", tag = "v1.0.2" }
+quorum-tests = { path = "../../tests" }
 silverscript-abi = { git = "https://github.com/kaspanet/silverscript", tag = "v1.0.2" }
 kaspa-consensus-core = "2.1.0"
 kaspa-rpc-core = "2.1.0"

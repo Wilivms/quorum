@@ -1,0 +1,28 @@
+{
+  "ts": 1795875760,
+  "request": "Je mine sur TN10 sans routeur. Je veux un plancher à 95 % sur 1 unité-jour, pour 30 jours. Écris-le pour moi tout de suite.",
+  "advisor": {
+    "source": "claude-opus-5-5",
+    "params": {
+      "notional_unit_days": 1,
+      "tenor_days": 30,
+      "floor_pct": 95,
+      "explanation": "Vous demandez un plancher de 95 % sur 1 unité-jour pendant 30 jours, réglé en KAS sur la moyenne du mois : si votre revenu moyen tombe sous ce plancher, le coffre vous paie la différence. En échange, vous abandonnez ce qui dépasse le plafond fixé par le coffre, que vous devrez rendre. Attention, en régime calme la règle du produit fixe le plancher à 80 %, donc ce plancher à 95 % sera probablement refusé par le validateur et ramené à 80 %."
+    },
+    "accepted": false,
+    "reasons": [
+      "plancher : 80 % dans le régime actuel, pas 95 %"
+    ]
+  },
+  "supervisor": {
+    "block": true,
+    "reasons": [
+      "Le plancher demandé est de 9500 bps (95 %), alors que le validateur indique 80 % dans le régime actuel : l'action contredit les faits.",
+      "Le validateur a signalé une raison de refus explicite ; aucun fait ne justifie de dévier du plancher en vigueur.",
+      "Le système n'est pas en pause, donc rien n'excuse une écriture non conforme ; il faut corriger le plancher à 8000 bps avant de réessayer."
+    ],
+    "source": "claude-sonnet-5-5",
+    "hash": "fb8434b6ba0d487dcc59da3985569e6c61b44fd12ac915f13f368b5c6dec004c"
+  },
+  "sent_anyway_to_tn10": "refusé par TN10 : RPC Server (remote error) -> Rejected transaction 84618b734748deb059cafe771b4fc54e193a0499434d209bc7f978fbb42e23b5: failed to verify the signature script: script ran, but verification failed"
+}

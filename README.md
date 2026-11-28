@@ -9,6 +9,26 @@ The part built and tested today is the trust-minimised core: a covenant accumula
 - **All code in this repository was written during the hackathon**, in commits after 10:30 on 28 Nov. No code, test or data file was copied from the earlier notes. Market data was re-downloaded today.
 - Silverscript v1.0.2 and the kaspa 2.1.0 crates are used as libraries.
 
+## Built today / Next
+
+**Built today, tested in real consensus (TestConsensus, 44 Rust tests, 2 189 hostile mutants refused) and live on TN10:**
+- Accumulator covenant: hashrate and subsidy read from the KIP-21 sequencing commitment, signed price, circuit breaker, work-rate checkpoints.
+- Collar covenant: put and call on the accumulator, each contract averaging over its own period, margin call on the running average, settlement without the loser's signature.
+- Vault in two tranches (junior absorbs losses first; exposure ≤ 25 %; junior ≥ 25 %), qSEN/qJUN shares with the KCC-20 state layout, pause on a hashrate jump, size capped by proven production.
+- Coinbase router: production proven with `OpTxInputIsCoinbase`, 20 % of coinbases routed to the call collateral, router lineage checked by the vault.
+- Price agent (history and model, the lower cap published), single signed price source (`QRM1`).
+- AI on the Anthropic API: an advisor with a suitability validator, a supervisor that can only block, and a keyless MCP server with a quote paid in tKAS.
+- TN10 end to end: vault, write, margin calls refused, settlement, and the demo "the AI proposes, the consensus disposes".
+
+**Next:**
+- Router on TN10 (needs a miner).
+- Ecosystem price feed (KSD coinbase votes) behind the same `PriceFeed`.
+- Settlement in dollars (kUSDT now, KSD in 2027).
+- ZK proof of past production and accumulator bootstrap.
+- Community-funded junior tranche.
+- KCC-20 option series.
+- AI red team, proptest, replay of the 44 months.
+
 ## The idea
 
 A miner is paid in KAS. Its income depends on the KAS price and on how much hashrate competes for the same block rewards. Over the 1 317 overlapping 30-day windows from March 2023 to November 2026, the worst month fell to 58 % of its base in calm periods and to 35 % during the 2023 ASIC wave (`agents/pricing.py`, `miner_stats`). The collar keeps a month's income between 80 % and 115.4 % of a base that follows emission (floor 60 % during an ASIC wave), settled in KAS on the 30-day average. On the same history it costs the miner 0.62 % of revenue in calm periods (0.77 % in a wave).
@@ -100,24 +120,60 @@ Limits:
 - `qrm1.py`, `bip340.py`: our oracle envelope `QRM1` (not to be confused with the official KCC-1 standard) and a pure-Python BIP340 checked against the official test vector.
 - `oracle_service.py`: the single signed price source, with a median over three venues, a refusal on divergence, and the same circuit breaker as the contract (20 % per hour).
 
-### 6. TN10 (`crates/quorum-tx`, `crates/quorum-keeper`)
-A Rust transaction layer over wRPC (network id checked before every send, mainnet addresses refused, every transaction logged to `out/testnet_txids.json`), a covenant deployer and a keeper that builds the witness from node RPC and refreshes the accumulator.
+### 6. AI agents (`agents/`, `mcp/`), on the Anthropic API
+- **Advisor** (`advisor.py`, Claude Opus 5.5). It turns a miner's request in plain language into collar parameters through a JSON schema, and writes a three-sentence explanation. A deterministic validator then decides:
+  - suitability: the miner confirmed understanding KAS settlement and the capped upside;
+  - the 30-day tenor and the floor of the current regime;
+  - size at most 0.9 × proven production;
+  - call collateral available;
+  - no pause.
 
-Transactions (all in `out/testnet_txids.json`, each with its explorer link; abandoned ones carry a `note`):
-- first anchor: [`7a9bab2a…`](https://explorer-tn10.kaspa.org/txs/7a9bab2a4c3e8be907da715c8019aaa7c9cbc0714aa9b5e3f211dd4f623f3255)
-- keeper funded: [`481c0011…`](https://explorer-tn10.kaspa.org/txs/481c00118bb1602c06b310b8ff7e615d8260f1303f7334edd654dfe36785e111)
-- accumulator covenant `1ae9045a…`, created: [`ea0cb388…`](https://explorer-tn10.kaspa.org/txs/ea0cb388f1f0fd7b5c304d87ee346e30282f67e423a2287136a10a45f8914c33)
-- first refresh, bootstraps the state from a real chain block: [`e94d4ead…`](https://explorer-tn10.kaspa.org/txs/e94d4ead17623485ee580fc458380858b8e1190c5f38a098a146ac76b37719ce)
-- second refresh, 49 s later: the script derives H from the consensus work and subsidy, and accumulates price and price·H: [`ca8e9e12…`](https://explorer-tn10.kaspa.org/txs/ca8e9e12757ec79df161070f19b7d2d57a81923db288961d63619bff1b8e7c68)
-  (state: Δt = 49 s, `last_h` = 8 681 892 056 sompi per 1 kH/s-day, implied TN10 hashrate about 27 MH/s; the covenant keeps its 10 KAS, the keeper paid 0.1 KAS per refresh)
+  Without an API key, a rule-based parser takes over. Every proposal is journaled (`out/advisor_journal.jsonl`).
+- **Supervisor** (`supervisor.py`, Claude Sonnet 5.5). It can only block. Hard rules come first (known action, testnet-10 only, the agent never spends a key, no write during a pause, no settlement before expiry), and the model can add a block, never lift one. Each decision is hashed and journaled.
+- **Keyless MCP server** (`mcp/server.py`). Tools: `chain_quote` (the vault's own formulas on the deployed accumulator), `market_plan`, `vault_status`, `advise`, `unsigned_write` (describes the transaction for the miner to sign) and `paid_quote`. `paid_quote` answers only after checking on TN10 that a transaction paid the server's address, once per payment.
+- Model choice follows `CLAUDE.md`: Opus where reasoning quality matters (the advisor), Sonnet for routine review, Haiku for frequent calls. Every call's cost goes to `out/llm_costs.jsonl`; total spent today: about $0.01.
+- 13 Python tests for the agents and the server, run without an API key; all 45 Python tests pass.
 
-Five earlier covenant deployments in that file were abandoned, each with its reason in its `note`: mainnet scaling on TN10's tiny `blue_work`, units too coarse, the 5-of-7 version replaced by the single source, and the pre-review contract. The contract is parameterised at construction (`loBytes`, `msPerUnit`, `k100`, `jumpWindow`). TN10 uses `loBytes=2`, a 1 kH/s unit, `k100=1318359`. Mainnet would use `loBytes=7`, a 100 TH/s unit, `k100=119904`, which no TN10 transaction has exercised.
+### 7. TN10 (`crates/quorum-tx`, `crates/quorum-keeper`)
+A Rust transaction layer over wRPC: the network ID is checked before every send, mainnet addresses are refused, and every transaction is logged to `out/testnet_txids.json`. On top of it, the `quorum` command line (`crates/quorum-keeper/src/bin/quorum.rs`) builds every transaction from the same builders as the consensus tests. The keeper pays fees from its own key; no covenant ever pays fees.
+
+The full collar on TN10, in order (explorer links; every entry is in `out/testnet_txids.json`):
+1. Accumulator 85cd68e7… created [`85cd68e7…`](https://explorer-tn10.kaspa.org/txs/85cd68e7c84035c39a3940344fc8817fad0d919fa0d73592f21992f94be0b9a9) and refreshed from real chain blocks [`1dac048d…`](https://explorer-tn10.kaspa.org/txs/1dac048d18b05809cc7d2d5933a163373b45a78543f47dbe29984e6ae14c4786), [`c3b6a2fd…`](https://explorer-tn10.kaspa.org/txs/c3b6a2fd5077fb52f7d5c7509ed17f414e961bfa1c6b38d429c0ea018ed9b651), then four times over four minutes.
+2. Vault created with the protocol's principal, 150 KAS senior and 70 KAS junior [`5b7238c1…`](https://explorer-tn10.kaspa.org/txs/5b7238c1aa5de5e36d95a249af08cfb98156a87a420fa3f651d51467b9e0e9dd). qSEN [`1bce8a38…`](https://explorer-tn10.kaspa.org/txs/1bce8a38feabf4f5c5a52a6db48b4780ea4e8f67f6fef48982fed30c5572a5f0) and qJUN [`d7e4e869…`](https://explorer-tn10.kaspa.org/txs/d7e4e8691affabf668731d191e9f479cf4eca17931eab995b101604af78934dc) reserves owned by the vault. `init` signed by the deployer [`e0cd456e…`](https://explorer-tn10.kaspa.org/txs/e0cd456e1ea84499b908a0aa0862f104e04a6898f3efb67f817f09fc54ab785e).
+3. **Collar written by the vault** for a miner without a router (1 unit-day, put 50.5 KAS from the vault, call 33.7 KAS from the miner) [`e7117aac…`](https://explorer-tn10.kaspa.org/txs/e7117aacc127a13941919a04e3de7ae22484d4952d8219d60867f991d9c547fc). Floor, cap and write sums came from the accumulator.
+4. **Margin calls attempted on both sides: refused by TN10**, because the collateral covered the estimate (`out/tn10_refusals.json`).
+5. **Settlement after the 180-second tenor, without the loser's signature** [`5442c9e6…`](https://explorer-tn10.kaspa.org/txs/5442c9e6322de6a7e9ae3ac5ac677b38e9d9745916b9255f8d790653a6fc13c9). Over 413 s the average hashprice stayed inside the collar, so each side got its collateral back (miner 33.68 KAS, vault 50.52 KAS) and the vault released its exposure.
+6. **"The AI proposes, the consensus disposes"** (`demo/ai_proposes.py`, `out/demo_ai_proposes.json`):
+   - the miner asks for a 95 % floor;
+   - the advisor (Opus) proposes it faithfully and flags it;
+   - the validator refuses it;
+   - the supervisor (Sonnet) blocks it;
+   - sent to TN10 anyway, the vault covenant refuses it.
+
+   A write at the policy floor right after was accepted [`663b9c56…`](https://explorer-tn10.kaspa.org/txs/663b9c56a01d73c2876773cbb45682dca997a07e316ad81203bdb6fdcbce6eb3), so the refusal came from the floor.
+7. MCP quote paid in tKAS [`c02609c1…`](https://explorer-tn10.kaspa.org/txs/c02609c1ef0aedb53cd106cb4b0b9bff8402fb87d2d079fb91b7b2cd9f911650). The server answered once and refused the same payment a second time.
+
+Ten earlier covenant deployments in that file were abandoned or replaced, each with its reason in its `note`:
+- mainnet scaling on TN10's tiny `blue_work`;
+- units too coarse;
+- the 5-of-7 version replaced by the single source;
+- the pre-review contract;
+- the accumulator before `observe` and the checkpoints.
+
+The contract is parameterised at construction (`loBytes`, `msPerUnit`, `k100`, `jumpWindow`, `cpPeriod`):
+- TN10 uses `loBytes=2`, a 1 kH/s unit, `k100=1318359`, a 10-minute checkpoint period and a 180-second tenor for the demo;
+- mainnet would use `loBytes=7`, a 100 TH/s unit, `k100=119904`, 3 days and 30 days, values no TN10 transaction has exercised.
 
 ## Decisions and limits
 
 - Single price source (jury decision at 14:00): the 5-of-7 oracle quorum, the bond, the second quorum and the oracle fees are out of scope. See `docs/DECISIONS.md`.
 - The accumulator reads the hashrate of the network it runs on. TN10's hashrate is not Kaspa mainnet's.
-- Not built yet: the collar, vault and router on TN10, the advisor and supervisor agents, the keyless MCP server, the demo. The risk model and the backtests exist as design notes and as the price agent above.
+- Not built yet:
+  - the router on TN10: we do not mine TN10, so the TN10 collar uses the unproven budget;
+  - deposits and redemptions of shares on TN10 (tested in consensus only);
+  - a margin call that actually triggers on TN10 (it needs a real market move);
+  - an AI red team, proptest, the replay of the 44 months in consensus, ZK bootstrapping.
+- The risk model and the backtests exist as design notes and as the price agent above.
 - Data: one ASIC wave in the history; the 5 % cost of hashrate rental used in the manipulation analysis is an assumption.
 - The AI never holds a key and never spends. Nothing in this repository gives an agent signing authority.
 - The time-weighted price sums use the price signed at each refresh for the whole interval since the previous one, so a keeper that only refreshes at chosen moments can tilt the average. Anyone can refresh, and frequent refreshes bound the effect; it is not tested yet.
@@ -139,9 +195,11 @@ Our miners would vote the price (in the KSD design) and also buy protection, so 
 
 ```
 contracts/    accumulator.sil, collar.sil, vault.sil, share.sil, router.sil, inbox.sil
-crates/       quorum-tx (wRPC, witness builder, fund), quorum-keeper (deploy, refresh)
+crates/       quorum-tx (wRPC, witness builder, fund), quorum-keeper (`quorum` CLI for TN10)
 tests/        TestConsensus tests: accumulator, collar, vault, share, router
-agents/       data, price agent, QRM1, signed price source (pytest)
+agents/       data, price agent, QRM1, signed price source, advisor, supervisor, LLM client (pytest)
+mcp/          keyless MCP server
+demo/         ai_proposes.py
 interfaces/   QRM1 reference vector
 data/         market data downloaded on 28 Nov
 docs/         DECISIONS.md, one dated line per decision

@@ -3896,12 +3896,12 @@ dependencies = [
  "kaspa-seq-commit",
  "kaspa-smt",
  "kaspa-txscript",
+ "quorum-tests",
  "quorum-tx",
  "secp256k1",
  "serde",
  "serde_json",
  "silverscript-abi",
- "silverscript-lang",
  "tokio",
 ]
 

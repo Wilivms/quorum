@@ -1,0 +1,3 @@
+{"ts": 1795875521, "model": "claude-haiku-5-5", "purpose": "test de connexion", "in": 213, "out": 9, "usd": 2.6e-05}
+{"ts": 1795875755, "model": "claude-opus-5-5", "purpose": "conseiller", "in": 733, "out": 228, "usd": 0.007492}
+{"ts": 1795875758, "model": "claude-sonnet-5-5", "purpose": "superviseur", "in": 483, "out": 171, "usd": 0.002676}

@@ -1,0 +1,16 @@
+[
+  {
+    "action": "appel de marge sur le put (côté 1), collatéral suffisant",
+    "resultat": "refusé par TN10 : failed to verify the signature script: script ran, but verification failed",
+    "txid_rejete": "b4a3cfe6aa7c33b9cec02c8ed550a8c9510f6305bb6f178dad517aebfae07643"
+  },
+  {
+    "action": "appel de marge sur le call (côté 2), collatéral suffisant",
+    "resultat": "refusé par TN10 : failed to verify the signature script: script ran, but verification failed",
+    "txid_rejete": "d26f94547a5f95da82fd5bf0353302f9a1e2d3849e369cd1f22ea4098f406011"
+  },
+  {
+    "action": "démo « l'IA propose, le consensus dispose » : collar à plancher 95 % proposé par le conseiller et envoyé malgré le validateur et le superviseur",
+    "resultat": "refusé par TN10 : RPC Server (remote error) -> Rejected transaction 84618b734748deb059cafe771b4fc54e193a0499434d209bc7f978fbb42e23b5: failed to verify the signature script: script ran, but verification failed"
+  }
+]

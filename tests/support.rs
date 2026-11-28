@@ -109,6 +109,31 @@ pub struct AccState {
 pub const LO_BYTES: i64 = 0;
 pub const MS_PER_UNIT: i64 = 1;
 
+#[derive(Clone, Copy, Debug)]
+pub struct Net {
+    pub lo_bytes: i64,
+    pub ms_per_unit: i64,
+    pub acc_cov: [u8; 32],
+    pub vault_cov: [u8; 32],
+    pub oracle: Option<[u8; 32]>,
+    pub deployer: Option<[u8; 32]>,
+    pub miner: Option<[u8; 32]>,
+}
+
+pub const TEST_NET: Net = Net { lo_bytes: LO_BYTES, ms_per_unit: MS_PER_UNIT, acc_cov: COV, vault_cov: [6; 32], oracle: None, deployer: None, miner: None };
+
+thread_local! {
+    static NET_CELL: std::cell::Cell<Net> = const { std::cell::Cell::new(TEST_NET) };
+}
+
+pub fn net() -> Net {
+    NET_CELL.with(|c| c.get())
+}
+
+pub fn set_net(n: Net) {
+    NET_CELL.with(|c| c.set(n));
+}
+
 thread_local! {
     static K100_CELL: std::cell::Cell<i64> = const { std::cell::Cell::new(1000) };
     static JUMP_WINDOW_CELL: std::cell::Cell<i64> = const { std::cell::Cell::new(1000) };
@@ -144,12 +169,12 @@ pub fn oracle_secrets() -> Vec<secp256k1::Keypair> {
 }
 
 pub fn oracle_pubkey() -> ArtifactValue {
-    ArtifactValue::Bytes(oracle_secrets()[0].x_only_public_key().0.serialize().to_vec())
+    ArtifactValue::Bytes(net().oracle.unwrap_or_else(|| oracle_secrets()[0].x_only_public_key().0.serialize()).to_vec())
 }
 
 pub fn state_args(s: &AccState) -> Vec<ArtifactValue> {
     let mut v: Vec<ArtifactValue> =
-        [s.ts, s.work, s.blue_score, s.sum_dt, s.sum_h_dt, s.last_h, s.sum_p_dt, s.sum_hp_dt, s.last_price, s.cp_ts, s.cp_work, s.rate_cur, s.rate_prev, LO_BYTES, MS_PER_UNIT, k100(), jump_window(), cp_period()]
+        [s.ts, s.work, s.blue_score, s.sum_dt, s.sum_h_dt, s.last_h, s.sum_p_dt, s.sum_hp_dt, s.last_price, s.cp_ts, s.cp_work, s.rate_cur, s.rate_prev, net().lo_bytes, net().ms_per_unit, k100(), jump_window(), cp_period()]
             .into_iter()
             .map(ArtifactValue::Int)
             .collect();
@@ -185,11 +210,12 @@ pub struct PriceBatch {
     pub signer: usize,
     pub signed_price: i64,
     pub signed_ts: i64,
+    pub signature: Option<Vec<u8>>,
 }
 
 impl PriceBatch {
     pub fn honest(price: i64, price_ts: i64) -> Self {
-        Self { price, price_ts, signer: 0, signed_price: price, signed_ts: price_ts }
+        Self { price, price_ts, signer: 0, signed_price: price, signed_ts: price_ts, signature: None }
     }
 }
 
@@ -213,7 +239,7 @@ pub fn refresh_args(w: &Witness, p: &PriceBatch) -> Vec<ArtifactValue> {
         ArtifactValue::Int(w.depth as i64),
         ArtifactValue::Int(p.price),
         ArtifactValue::Int(p.price_ts),
-        sign_price(p.signer, p.signed_ts, p.signed_price),
+        p.signature.clone().map(ArtifactValue::Bytes).unwrap_or_else(|| sign_price(p.signer, p.signed_ts, p.signed_price)),
     ]
 }
 
@@ -228,7 +254,7 @@ pub fn expected_next(prev: &AccState, w: &Witness, subsidy: i64, work: i64, pric
         next.cp_work = work;
     }
     if prev.ts > 0 {
-        let dt = (w.ts as i64 - prev.ts) / MS_PER_UNIT;
+        let dt = (w.ts as i64 - prev.ts) / net().ms_per_unit;
         let dw = work - prev.work;
         let h = (subsidy * k100() / 100) * dt / dw;
         next.sum_dt = prev.sum_dt + dt;
@@ -236,7 +262,7 @@ pub fn expected_next(prev: &AccState, w: &Witness, subsidy: i64, work: i64, pric
         next.last_h = h;
         next.sum_p_dt = prev.sum_p_dt + price * dt;
         next.sum_hp_dt = prev.sum_hp_dt + (price * (h / 1000) / 100_000) * dt;
-        let span = (w.ts as i64 - prev.cp_ts) / MS_PER_UNIT;
+        let span = (w.ts as i64 - prev.cp_ts) / net().ms_per_unit;
         if span >= cp_period() {
             next.rate_prev = prev.rate_cur;
             next.rate_cur = (work - prev.cp_work) * 1000 / span;
@@ -248,7 +274,7 @@ pub fn expected_next(prev: &AccState, w: &Witness, subsidy: i64, work: i64, pric
 }
 
 pub fn continuation(next: &AccState, value: u64) -> TransactionOutput {
-    TransactionOutput::with_covenant(value, script_public_key_of(&acc_at(next)), Some(CovenantBinding::new(0, Hash::from_bytes(COV))))
+    TransactionOutput::with_covenant(value, script_public_key_of(&acc_at(next)), Some(CovenantBinding::new(0, Hash::from_bytes(net().acc_cov))))
 }
 
 pub fn refresh_tx(
@@ -282,7 +308,7 @@ pub fn commit_storage_mass(tx: &mut Transaction, entries: Vec<UtxoEntry>) {
 }
 
 pub fn acc_entry(prev: &AccState, value: u64) -> UtxoEntry {
-    UtxoEntry::new(value, script_public_key_of(&acc_at(prev)), 0, false, Some(Hash::from_bytes(COV)))
+    UtxoEntry::new(value, script_public_key_of(&acc_at(prev)), 0, false, Some(Hash::from_bytes(net().acc_cov)))
 }
 
 pub fn refresh_tx_with_outputs(
@@ -455,7 +481,7 @@ pub fn miner_key() -> secp256k1::Keypair {
 }
 
 pub fn miner_xonly() -> [u8; 32] {
-    miner_key().x_only_public_key().0.serialize()
+    net().miner.unwrap_or_else(|| miner_key().x_only_public_key().0.serialize())
 }
 
 pub fn template_parts(a: &SilAbiArtifact) -> ([u8; 32], i64, i64) {
@@ -503,12 +529,12 @@ impl Terms {
 pub fn collar_args(t: &Terms) -> Vec<ArtifactValue> {
     let (tpl, pre, suf) = template_parts(&acc_at(&START));
     let mut v = vec![
-        ArtifactValue::Bytes(COV.to_vec()),
+        ArtifactValue::Bytes(net().acc_cov.to_vec()),
         ArtifactValue::Bytes(tpl.to_vec()),
         ArtifactValue::Int(pre),
         ArtifactValue::Int(suf),
         ArtifactValue::Bytes(miner_xonly().to_vec()),
-        ArtifactValue::Bytes(VAULT_COV.to_vec()),
+        ArtifactValue::Bytes(net().vault_cov.to_vec()),
     ];
     v.extend(
         [t.notional, t.floor_hp, t.cap_hp, t.tenor, t.window, t.w0_dt, t.w0_p_dt, t.w0_hp_dt, t.put_coll, t.called_at, t.called_side, t.proven]
@@ -606,7 +632,7 @@ pub fn build(inputs: Vec<(TransactionOutpoint, Vec<u8>, u16)>, entries: Vec<Utxo
 }
 
 pub fn acc_continuation(acc: &AccState, value: u64, authorizing: u16) -> TransactionOutput {
-    TransactionOutput::with_covenant(value, script_public_key_of(&acc_at(acc)), Some(CovenantBinding::new(authorizing, Hash::from_bytes(COV))))
+    TransactionOutput::with_covenant(value, script_public_key_of(&acc_at(acc)), Some(CovenantBinding::new(authorizing, Hash::from_bytes(net().acc_cov))))
 }
 
 pub fn vault_continuation(value: u64, authorizing: u16) -> TransactionOutput {
@@ -888,11 +914,11 @@ pub fn vault_args(s: &VaultState, p: &VaultPolicy) -> Vec<ArtifactValue> {
     let b = |x: &[u8]| ArtifactValue::Bytes(x.to_vec());
     let i = ArtifactValue::Int;
     vec![
-        b(&COV), b(&acc_t), i(acc_p), i(acc_s),
+        b(&net().acc_cov), b(&acc_t), i(acc_p), i(acc_s),
         b(&col_t), i(col_p), i(col_s),
         b(&rt_t), i(rt_p), i(rt_s),
         b(&sh_t), i(sh_p), i(sh_s),
-        b(&deployer_key().x_only_public_key().0.serialize()), i(p.unproven_cap),
+        b(&net().deployer.unwrap_or_else(|| deployer_key().x_only_public_key().0.serialize())), i(p.unproven_cap),
         i(p.floor_bps), i(p.cap_bps), i(p.tenor), i(p.window), i(p.pause_pct),
         i(s.senior_principal), i(s.junior_principal), i(s.senior_shares), i(s.junior_shares), i(s.exposure),
         b(&s.qsen_cov), b(&s.qjun_cov), i(s.unproven_open),
