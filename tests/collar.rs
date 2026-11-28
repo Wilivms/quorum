@@ -142,7 +142,7 @@ async fn a_foreign_accumulator_is_refused() {
 async fn margin_call_window_liquidation_and_cure() {
     let (mut e, v) = setup().await;
     let hp = spot_hp(&e.state);
-    let terms = Terms::written_at(&e.state, NOTIONAL * 100, hp * 3, hp * 10, 30, 1_000);
+    let terms = Terms::written_at(&e.state, NOTIONAL * 10, hp * 3, hp * 10, 30, 1_000);
     let c = write_collar(&mut e, terms, 1_000 + CALL_COLL).await;
     advance(&mut e, &[7]).await;
 
@@ -173,7 +173,7 @@ async fn margin_call_window_liquidation_and_cure() {
     let liquidation = settle_tx(&e, &c, &v, "liquidate", m, vv);
     assert!(e.mempool(&liquidation).is_ok(), "liquidation après la fenêtre sans recharge");
 
-    let add = 30_000_000_000u64;
+    let add = (put.max(1) as u64) * 3;
     let topped = Terms { put_coll: c.terms.put_coll + add as i64, ..c.terms };
     let tx = collar_keep_tx(&e, &c, "topUpPut", vec![ArtifactValue::Int(add as i64)], &topped, add);
     mine_ok(&mut e, &tx).await;

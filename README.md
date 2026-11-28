@@ -59,7 +59,9 @@ Tests (`tests/collar.rs`, 9 tests, TestConsensus): put paid to the miner, call p
   - put collateral is 0.6 × N × H and call collateral at least 0.4 × N × H;
   - the write snapshot is the accumulator's sums;
   - new writes pause when the accumulator's work rate over the last checkpoint period exceeds the previous one by more than `pausePct` (15 %);
-  - the size is capped at 0.9 × the router's proven production, scaled from 14 days to the month.
+  - the size is capped at 0.9 × the router's proven production, scaled from 14 days to the month;
+  - a miner without a router can write within a shared budget (`unprovenCap`, in unit-days, meant as 1 % of the network); the collar records whether it is proven, and settlement frees the budget.
+- **`init`.** Records the qSEN and qJUN token covenant IDs once, with the deployer's signature, from reserves owned by the vault. This breaks the cycle between the vault's covenant ID and its tokens' IDs.
 - **`receive`.** Releases the exposure of a settled collar that names this vault.
 
 **Shares (`contracts/share.sil`).** qSEN and qJUN are token covenants with the KCC-20 state layout (`amount, owner, owner_scheme, borrow_scheme, borrow_guard, extension_commitment`) and the KCC-1 leader/delegator transfer, with conservation of amounts. Supported owner schemes are `p2pk-schnorr/v1` and `covenant-id/v1`; borrowing is disabled. That is a subset of KCC-20, not a conformant implementation (the standard requires the three borrow schemes). Each tranche's reserve is owned by the vault's covenant ID, so only a transaction that spends the vault can move it.
@@ -70,7 +72,7 @@ Tests (`tests/collar.rs`, 9 tests, TestConsensus): put paid to the miner, call p
 - The vault checks the router's lineage. It recomputes the router's KIP-20 covenant ID from a genesis output whose state has zero production, so a router created with forged production is refused.
 
 Tests (TestConsensus):
-- Vault, 8 tests:
+- Vault, 10 tests:
   - shares at NAV, with one extra share refused;
   - a senior deposit that would push the junior under 25 % refused, junior deposit accepted;
   - redemption at NAV, with one sompi more or another payee refused;
@@ -79,7 +81,9 @@ Tests (TestConsensus):
   - pause;
   - settlement releasing the exposure, and refused if it does not;
   - junior absorbs a loss while the senior redeems at par;
-  - router with forged production refused.
+  - router with forged production refused;
+  - unproven miners: above the budget, or claiming proof without a router, refused;
+  - `init` refused without the deployer's signature, with a reserve the vault does not own, or a second time.
 - Shares, 3 tests: signed transfer; unsigned transfer, wrong signer, inflation, unsupported owner scheme, delegator without signature and reserve spent without the vault all refused; reserve release with the vault; two-owner merge.
 - Router, 3 tests: production counted from coinbases; inflated production, short miner payout, ordinary output counted as coinbase and inbox swept without the router all refused; 20 % routed to the bound collar, and one sompi less or no routing refused; binding without the miner's signature refused.
 
@@ -87,7 +91,8 @@ Limits:
 - Collateral is counted at par in the NAV (no mark-to-market).
 - `mulDiv` works in units of 10⁵ sompi, which bounds a pool to about 1 million KAS before an overflow refuses the transaction.
 - A collar not written by the vault but naming it can still lower the recorded exposure, though only by donating the same amount to the vault.
-- The 1 % network cap for miners who prove nothing is not implemented: writing requires a router.
+- The unproven budget is a deployment constant computed off-chain, not read from the chain.
+- The vault tests use `pausePct` = 1000 because TestConsensus timestamps jitter under load; the pause itself is tested with a negative threshold.
 
 ### 5. Price agent and signed feed (`agents/`, Python, 32 tests)
 - `data.py`: re-downloads KAS/USDT daily closes (Gate.io) and the network hashrate (api.kaspa.org).

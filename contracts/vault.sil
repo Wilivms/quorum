@@ -14,8 +14,8 @@ contract Vault(
     byte[32] shareTemplate,
     int sharePrefixLen,
     int shareSuffixLen,
-    byte[32] qsenCov,
-    byte[32] qjunCov,
+    pubkey deployer,
+    int unprovenCap,
     int floorBps,
     int capBps,
     int tenor,
@@ -25,13 +25,19 @@ contract Vault(
     int initJuniorPrincipal,
     int initSeniorShares,
     int initJuniorShares,
-    int initExposure
+    int initExposure,
+    byte[32] initQsenCov,
+    byte[32] initQjunCov,
+    int initUnprovenOpen
 ) {
     int seniorPrincipal = initSeniorPrincipal;
     int juniorPrincipal = initJuniorPrincipal;
     int seniorShares = initSeniorShares;
     int juniorShares = initJuniorShares;
     int exposure = initExposure;
+    byte[32] qsenCov = initQsenCov;
+    byte[32] qjunCov = initQjunCov;
+    int unprovenOpen = initUnprovenOpen;
 
     int constant MAX_EXPOSURE_BPS = 2500;
     int constant MIN_JUNIOR_BPS = 2500;
@@ -72,6 +78,7 @@ contract Vault(
         int putColl;
         int calledAt;
         int calledSide;
+        int proven;
     }
 
     struct RouterState {
@@ -111,7 +118,7 @@ contract Vault(
         return(sv, assets - sv);
     }
 
-    function keep(int newValue, int sp, int jp, int ss, int js, int ex, bool checkExposure, bool checkJunior) {
+    function keep(int newValue, int sp, int jp, int ss, int js, int ex, int unproven, bool checkExposure, bool checkJunior) {
         int me = this.activeInputIndex;
         require(OpAuthOutputCount(me) == 1);
         int o = OpAuthOutputIdx(me, 0);
@@ -136,7 +143,10 @@ contract Vault(
             juniorPrincipal: jp,
             seniorShares: ss,
             juniorShares: js,
-            exposure: ex
+            exposure: ex,
+            qsenCov: qsenCov,
+            qjunCov: qjunCov,
+            unprovenOpen: unproven
         });
     }
 
@@ -185,9 +195,9 @@ contract Vault(
         shareOut(reserveOut, cov, reserve - shares, OpInputCovenantId(me), byte(0x04), sharePrefix, shareSuffix);
         shareOut(holderOut, cov, shares, depositor, byte(0x00), sharePrefix, shareSuffix);
         if (tranche == 0) {
-            keep(value + amount, seniorPrincipal + amount, juniorPrincipal, seniorShares + shares, juniorShares, exposure, false, true);
+            keep(value + amount, seniorPrincipal + amount, juniorPrincipal, seniorShares + shares, juniorShares, exposure, unprovenOpen, false, true);
         } else {
-            keep(value + amount, seniorPrincipal, juniorPrincipal + amount, seniorShares, juniorShares + shares, exposure, false, false);
+            keep(value + amount, seniorPrincipal, juniorPrincipal + amount, seniorShares, juniorShares + shares, exposure, unprovenOpen, false, false);
         }
     }
 
@@ -221,9 +231,9 @@ contract Vault(
         require(tx.outputs[payOut].scriptPubKey == byte[](lock));
         require(tx.outputs[payOut].value == payout);
         if (tranche == 0) {
-            keep(value - payout, seniorPrincipal - principalOut, juniorPrincipal, seniorShares - shares, juniorShares, exposure, true, false);
+            keep(value - payout, seniorPrincipal - principalOut, juniorPrincipal, seniorShares - shares, juniorShares, exposure, unprovenOpen, true, false);
         } else {
-            keep(value - payout, seniorPrincipal, juniorPrincipal - principalOut, seniorShares, juniorShares - shares, exposure, true, true);
+            keep(value - payout, seniorPrincipal, juniorPrincipal - principalOut, seniorShares, juniorShares - shares, exposure, unprovenOpen, true, true);
         }
     }
 
@@ -237,7 +247,7 @@ contract Vault(
         require(blake2bWithKey(preimage, byte[]("CovenantID")) == OpInputCovenantId(routerIdx));
     }
 
-    entry write(int accIdx, int routerIdx, int collarOut, int notional, byte[] collarPrefix, byte[] collarSuffix, byte[32] genesisTxid, int genesisIndex, int genesisOut, int genesisValue, byte[] routerPrefix, byte[] routerSuffix) {
+    entry write(int accIdx, int routerIdx, int collarOut, int notional, byte[32] unprovenMiner, byte[] collarPrefix, byte[] collarSuffix, byte[32] genesisTxid, int genesisIndex, int genesisOut, int genesisValue, byte[] routerPrefix, byte[] routerSuffix) {
         require(notional > 0);
         int me = this.activeInputIndex;
         int value = tx.inputs[me].value;
@@ -249,11 +259,21 @@ contract Vault(
             require(a.rateCur * 100 <= a.ratePrev * (100 + pausePct));
         }
 
-        RouterState r = readInputStateWithTemplate(routerIdx, routerPrefixLen, routerSuffixLen, routerTemplate);
-        routerFromZero(routerIdx, r.miner, genesisTxid, genesisIndex, genesisOut, genesisValue, routerPrefix, routerSuffix);
-        int production = r.cur + r.prev;
         int revenue = notional * a.lastH;
-        require(revenue * 10000 <= production * MONTH_OVER_14_DAYS_PCT / 100 * SIZE_BPS);
+        byte[32] collarMiner = unprovenMiner;
+        int proven = 0;
+        int newUnproven = unprovenOpen;
+        if (routerIdx >= 0) {
+            RouterState r = readInputStateWithTemplate(routerIdx, routerPrefixLen, routerSuffixLen, routerTemplate);
+            routerFromZero(routerIdx, r.miner, genesisTxid, genesisIndex, genesisOut, genesisValue, routerPrefix, routerSuffix);
+            int production = r.cur + r.prev;
+            require(revenue * 10000 <= production * MONTH_OVER_14_DAYS_PCT / 100 * SIZE_BPS);
+            collarMiner = r.miner;
+            proven = 1;
+        } else {
+            newUnproven = unprovenOpen + notional;
+            require(newUnproven <= unprovenCap);
+        }
 
         int putColl = revenue * PUT_COLL_BPS / 10000;
         int minCallColl = revenue * CALL_COLL_BPS / 10000;
@@ -263,7 +283,7 @@ contract Vault(
         int spotHp = a.lastPrice * (a.lastH / 1000) / 100000;
         int base = spotHp * DECAY_BPS / 10000;
         validateOutputStateWithTemplate(collarOut, CollarState {
-            miner: r.miner,
+            miner: collarMiner,
             vaultCov: OpInputCovenantId(me),
             notional: notional,
             floorHp: base * floorBps / 10000,
@@ -275,10 +295,11 @@ contract Vault(
             w0HpDt: a.sumHpDt,
             putColl: putColl,
             calledAt: 0,
-            calledSide: 0
+            calledSide: 0,
+            proven: proven
         }, collarPrefix, collarSuffix, collarTemplate);
 
-        keep(value - putColl, seniorPrincipal, juniorPrincipal, seniorShares, juniorShares, exposure + putColl, true, true);
+        keep(value - putColl, seniorPrincipal, juniorPrincipal, seniorShares, juniorShares, exposure + putColl, newUnproven, true, true);
     }
 
     entry receive(int collarIdx) {
@@ -288,7 +309,42 @@ contract Vault(
         require(OpAuthOutputCount(collarIdx) == 0);
         require(c.putColl <= exposure);
         int o = OpAuthOutputIdx(me, 0);
-        keep(tx.outputs[o].value, seniorPrincipal, juniorPrincipal, seniorShares, juniorShares, exposure - c.putColl, false, false);
+        int newUnproven = unprovenOpen;
+        if (c.proven == 0) {
+            newUnproven = unprovenOpen - c.notional;
+            if (newUnproven < 0) {
+                newUnproven = 0;
+            }
+        }
+        keep(tx.outputs[o].value, seniorPrincipal, juniorPrincipal, seniorShares, juniorShares, exposure - c.putColl, newUnproven, false, false);
         require(tx.outputs[o].value >= tx.inputs[me].value);
+    }
+
+    entry init(int senIdx, int junIdx, sig s) {
+        require(checkSig(s, deployer));
+        require(qsenCov == byte[32](0x0000000000000000000000000000000000000000000000000000000000000000));
+        int me = this.activeInputIndex;
+        ShareState sen = readInputStateWithTemplate(senIdx, sharePrefixLen, shareSuffixLen, shareTemplate);
+        ShareState jun = readInputStateWithTemplate(junIdx, sharePrefixLen, shareSuffixLen, shareTemplate);
+        require(sen.owner == OpInputCovenantId(me));
+        require(jun.owner == OpInputCovenantId(me));
+        require(sen.owner_scheme == byte(0x04));
+        require(jun.owner_scheme == byte(0x04));
+        byte[32] senCov = OpInputCovenantId(senIdx);
+        byte[32] junCov = OpInputCovenantId(junIdx);
+        require(senCov != junCov);
+        require(OpAuthOutputCount(me) == 1);
+        int o = OpAuthOutputIdx(me, 0);
+        require(tx.outputs[o].value == tx.inputs[me].value);
+        validateOutputState(o, State {
+            seniorPrincipal: seniorPrincipal,
+            juniorPrincipal: juniorPrincipal,
+            seniorShares: seniorShares,
+            juniorShares: juniorShares,
+            exposure: exposure,
+            qsenCov: senCov,
+            qjunCov: junCov,
+            unprovenOpen: unprovenOpen
+        });
     }
 }

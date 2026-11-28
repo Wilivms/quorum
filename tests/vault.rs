@@ -12,6 +12,9 @@ const INITIAL: VaultState = VaultState {
     senior_shares: 300 * KAS,
     junior_shares: 150 * KAS,
     exposure: 0,
+    qsen_cov: QSEN,
+    qjun_cov: QJUN,
+    unproven_open: 0,
 };
 
 #[derive(Clone)]
@@ -231,6 +234,7 @@ fn write_tx(w: &World, notional: i64, tweak: impl Fn(&mut Terms), call_coll_bps:
         put_coll,
         called_at: 0,
         called_side: 0,
+        proven: 1,
     };
     tweak(&mut terms);
     let collar_value = (put_coll + call_coll) as u64;
@@ -247,6 +251,7 @@ fn write_tx(w: &World, notional: i64, tweak: impl Fn(&mut Terms), call_coll_bps:
         ArtifactValue::Int(2),
         ArtifactValue::Int(3),
         ArtifactValue::Int(notional),
+        ArtifactValue::Bytes(vec![0; 32]),
         ArtifactValue::Bytes(pre),
         ArtifactValue::Bytes(suf),
         ArtifactValue::Bytes(gout.transaction_id.as_bytes().to_vec()),
@@ -369,7 +374,8 @@ async fn settlement_returns_the_collateral_and_releases_the_exposure() {
 async fn a_router_created_with_forged_production_is_refused() {
     let mut w = world(POLICY, 4).await;
     let honest = write_tx(&w, notional_for(&w, 10), |_| {}, 4000).tx;
-    assert!(w.e.mempool(&honest).is_ok(), "routeur né à zéro et nourri de vraies coinbases");
+    let r = w.e.mempool(&honest);
+    assert!(r.is_ok(), "routeur né à zéro et nourri de vraies coinbases : {r:?} {:?}", w.router.state);
     let forged_state = RouterState { cur: 1_000_000 * KAS, ..w.router.state };
     let forged = create_router_with_state(&mut w.e, forged_state).await;
     w.router = forged;
@@ -393,4 +399,104 @@ async fn the_junior_tranche_absorbs_losses_first() {
     };
     let t = withdraw_tx(&w, &holder, payout, next, holder.state.owner);
     w.e.mempool(&t).expect("rachat senior au pair malgré la perte");
+}
+
+fn unproven_write_tx(w: &World, notional: i64, claim_proven: bool) -> Transaction {
+    let acc = w.e.state;
+    let revenue = notional * acc.last_h;
+    let put_coll = revenue * 6000 / 10000;
+    let call_coll = revenue * 4000 / 10000;
+    let base = spot_hp(&acc) * 9715 / 10000;
+    let mut terms = Terms::written_at(&acc, notional, base * w.v.policy.floor_bps / 10000, base * w.v.policy.cap_bps / 10000, w.v.policy.tenor, put_coll);
+    terms.window = w.v.policy.window;
+    terms.proven = if claim_proven { 1 } else { 0 };
+    let mut collar_out = TransactionOutput::new((put_coll + call_coll) as u64, script_public_key_of(&collar_at(&terms)));
+    let cov = kaspa_consensus_core::hashing::covenant_id::covenant_id(w.e.funder, std::iter::once((2u32, &collar_out)));
+    collar_out.covenant = Some(CovenantBinding::new(2, cov));
+    let next = VaultState { exposure: w.v.state.exposure + put_coll, unproven_open: w.v.state.unproven_open + notional, ..w.v.state };
+    let (pre, suf) = template_bytes(&collar_at(&any_terms()));
+    let args = vec![
+        ArtifactValue::Int(1),
+        ArtifactValue::Int(-1),
+        ArtifactValue::Int(2),
+        ArtifactValue::Int(notional),
+        ArtifactValue::Bytes(miner_xonly().to_vec()),
+        ArtifactValue::Bytes(pre),
+        ArtifactValue::Bytes(suf),
+        ArtifactValue::Bytes(vec![0; 32]),
+        ArtifactValue::Int(0),
+        ArtifactValue::Int(0),
+        ArtifactValue::Int(0),
+        ArtifactValue::Bytes(vec![]),
+        ArtifactValue::Bytes(vec![]),
+    ];
+    build(
+        vec![
+            (w.v.outpoint, spk_with_redeem(&vault_real(&w.v.state, &w.v.policy), "write", &args), 500),
+            (w.e.outpoint, observe_sigscript(&acc), 50),
+            (w.e.funder, vec![], 1),
+        ],
+        vec![v_entry(&w.v), acc_entry(&acc, w.e.value), UtxoEntry::new(w.e.funder_value, anyone(), 0, false, None)],
+        vec![
+            v_out(&next, &w.v.policy, w.v.value - put_coll as u64, 0),
+            acc_continuation(&acc, w.e.value, 1),
+            collar_out,
+            TransactionOutput::new(w.e.funder_value - call_coll as u64, anyone()),
+        ],
+    )
+}
+
+#[tokio::test]
+async fn miners_without_proof_share_a_capped_budget() {
+    let mut w = world(POLICY, 0).await;
+    let cap = w.v.policy.unproven_cap;
+    let t = unproven_write_tx(&w, cap + 1, false);
+    refused(&mut w.e, t, "au-delà du plafond des mineurs sans preuve").await;
+    let t = unproven_write_tx(&w, cap / 2, true);
+    refused(&mut w.e, t, "collar marqué prouvé sans routeur").await;
+    let t = unproven_write_tx(&w, cap / 2, false);
+    w.e.mempool(&t).expect("écriture sans preuve dans le plafond");
+}
+
+fn init_tx(v: &V, sen: &Tok, jun: &Tok, signer: Option<&secp256k1::Keypair>, next: VaultState) -> Transaction {
+    let entries = vec![v_entry(v), tok_entry(sen), tok_entry(jun)];
+    let mut tx = build(
+        vec![(v.outpoint, vec![], 300), (sen.outpoint, vec![], 300), (jun.outpoint, vec![], 300)],
+        entries.clone(),
+        vec![
+            v_out(&next, &v.policy, v.value, 0),
+            share_output(&sen.state, sen.cov, 1, SHARE_UTXO_VALUE),
+            share_output(&jun.state, jun.cov, 2, SHARE_UTXO_VALUE),
+        ],
+    );
+    let sig = signer.map(|k| tx_signature(&tx, &entries, 0, k)).unwrap_or(vec![0; 65]);
+    tx.inputs[0].signature_script = spk_with_redeem(&vault_real(&v.state, &v.policy), "init", &[ArtifactValue::Int(1), ArtifactValue::Int(2), ArtifactValue::Bytes(sig)]);
+    tx.inputs[1].signature_script = spk_with_redeem(&share_at(&sen.state), "transfer", &transfer_args(&[sen.state], vec![0u8]));
+    tx.inputs[2].signature_script = spk_with_redeem(&share_at(&jun.state), "transfer", &transfer_args(&[jun.state], vec![0u8]));
+    tx.finalize();
+    tx
+}
+
+#[tokio::test]
+async fn the_vault_learns_its_share_tokens_once_with_the_deployer_signature() {
+    let fresh = VaultState { qsen_cov: [0; 32], qjun_cov: [0; 32], ..INITIAL };
+    let v = V { outpoint: TransactionOutpoint::new(TransactionId::from_bytes([0x91; 32]), 0), state: fresh, policy: POLICY, value: 450 * KAS as u64 };
+    let sen = Tok { outpoint: TransactionOutpoint::new(TransactionId::from_bytes([0x92; 32]), 0), state: ShareState { amount: 1_000_000 * KAS, owner: VAULT_COV, scheme: 4 }, cov: QSEN };
+    let jun = Tok { outpoint: TransactionOutpoint::new(TransactionId::from_bytes([0x93; 32]), 0), state: ShareState { amount: 1_000_000 * KAS, owner: VAULT_COV, scheme: 4 }, cov: QJUN };
+    let other = Tok { outpoint: TransactionOutpoint::new(TransactionId::from_bytes([0x94; 32]), 0), state: ShareState { amount: 1_000_000 * KAS, owner: [9; 32], scheme: 4 }, cov: [0x55; 32] };
+    let extra = vec![(v.outpoint, v_entry(&v)), (sen.outpoint, tok_entry(&sen)), (jun.outpoint, tok_entry(&jun)), (other.outpoint, tok_entry(&other))];
+    let mut e = env_extra(4, None, extra).await;
+    let next = VaultState { qsen_cov: QSEN, qjun_cov: QJUN, ..fresh };
+    let t = init_tx(&v, &sen, &jun, None, next);
+    refused(&mut e, t, "initialisation sans la signature du déployeur").await;
+    let t = init_tx(&v, &sen, &other, Some(&deployer_key()), VaultState { qjun_cov: [0x55; 32], ..next });
+    refused(&mut e, t, "réserve qui n'appartient pas au coffre").await;
+    let t = init_tx(&v, &sen, &jun, Some(&deployer_key()), next);
+    e.mempool(&t).expect("initialisation signée");
+    e.mine(vec![t.clone()]).await.unwrap();
+    let v2 = V { outpoint: TransactionOutpoint::new(t.id(), 0), state: next, ..v };
+    let sen2 = Tok { outpoint: TransactionOutpoint::new(t.id(), 1), ..sen };
+    let jun2 = Tok { outpoint: TransactionOutpoint::new(t.id(), 2), ..jun };
+    let t = init_tx(&v2, &sen2, &jun2, Some(&deployer_key()), next);
+    refused(&mut e, t, "seconde initialisation").await;
 }

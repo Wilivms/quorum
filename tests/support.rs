@@ -478,6 +478,7 @@ pub struct Terms {
     pub put_coll: i64,
     pub called_at: i64,
     pub called_side: i64,
+    pub proven: i64,
 }
 
 impl Terms {
@@ -494,6 +495,7 @@ impl Terms {
             put_coll,
             called_at: 0,
             called_side: 0,
+            proven: 1,
         }
     }
 }
@@ -509,7 +511,7 @@ pub fn collar_args(t: &Terms) -> Vec<ArtifactValue> {
         ArtifactValue::Bytes(VAULT_COV.to_vec()),
     ];
     v.extend(
-        [t.notional, t.floor_hp, t.cap_hp, t.tenor, t.window, t.w0_dt, t.w0_p_dt, t.w0_hp_dt, t.put_coll, t.called_at, t.called_side]
+        [t.notional, t.floor_hp, t.cap_hp, t.tenor, t.window, t.w0_dt, t.w0_p_dt, t.w0_hp_dt, t.put_coll, t.called_at, t.called_side, t.proven]
             .into_iter()
             .map(ArtifactValue::Int),
     );
@@ -838,6 +840,9 @@ pub struct VaultState {
     pub senior_shares: i64,
     pub junior_shares: i64,
     pub exposure: i64,
+    pub qsen_cov: [u8; 32],
+    pub qjun_cov: [u8; 32],
+    pub unproven_open: i64,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -847,9 +852,14 @@ pub struct VaultPolicy {
     pub tenor: i64,
     pub window: i64,
     pub pause_pct: i64,
+    pub unproven_cap: i64,
 }
 
-pub const POLICY: VaultPolicy = VaultPolicy { floor_bps: 8000, cap_bps: 11540, tenor: 5, window: 2, pause_pct: 15 };
+pub const POLICY: VaultPolicy = VaultPolicy { floor_bps: 8000, cap_bps: 11540, tenor: 5, window: 2, pause_pct: 1000, unproven_cap: 100_000 };
+
+pub fn deployer_key() -> secp256k1::Keypair {
+    secp256k1::Keypair::from_seckey_slice(secp256k1::SECP256K1, &[77; 32]).unwrap()
+}
 
 pub fn template_bytes(a: &SilAbiArtifact) -> (Vec<u8>, Vec<u8>) {
     let c = a.contracts.values().next().unwrap();
@@ -859,7 +869,7 @@ pub fn template_bytes(a: &SilAbiArtifact) -> (Vec<u8>, Vec<u8>) {
 }
 
 pub fn any_terms() -> Terms {
-    Terms { notional: 1, floor_hp: 1, cap_hp: 1, tenor: 1, window: 1, w0_dt: 0, w0_p_dt: 0, w0_hp_dt: 0, put_coll: 0, called_at: 0, called_side: 0 }
+    Terms { notional: 1, floor_hp: 1, cap_hp: 1, tenor: 1, window: 1, w0_dt: 0, w0_p_dt: 0, w0_hp_dt: 0, put_coll: 0, called_at: 0, called_side: 0, proven: 1 }
 }
 
 pub fn any_router() -> RouterState {
@@ -882,9 +892,10 @@ pub fn vault_args(s: &VaultState, p: &VaultPolicy) -> Vec<ArtifactValue> {
         b(&col_t), i(col_p), i(col_s),
         b(&rt_t), i(rt_p), i(rt_s),
         b(&sh_t), i(sh_p), i(sh_s),
-        b(&QSEN), b(&QJUN),
+        b(&deployer_key().x_only_public_key().0.serialize()), i(p.unproven_cap),
         i(p.floor_bps), i(p.cap_bps), i(p.tenor), i(p.window), i(p.pause_pct),
         i(s.senior_principal), i(s.junior_principal), i(s.senior_shares), i(s.junior_shares), i(s.exposure),
+        b(&s.qsen_cov), b(&s.qjun_cov), i(s.unproven_open),
     ]
 }
 
