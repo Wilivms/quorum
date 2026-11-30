@@ -7,52 +7,80 @@
 <meta name="description" content="A one-month income collar for Kaspa miners. Hashrate and block subsidy read from Kaspa consensus, settled in KAS, live on testnet-10.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..800&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0b0d0c;--bg2:#121514;--card:#161a19;--line:#262c2a;--fg:#eef2f0;--mu:#8d9894;--mu2:#b9c3bf;--ac:#49eacb;--ac2:#1f8f7a;--neg:#ff7a6b;--on-ac:#04211b;color-scheme:dark}
-html[data-theme=light]{--bg:#f6f5f1;--bg2:#ecebe5;--card:#ffffff;--line:#dcdad2;--fg:#111514;--mu:#69716e;--mu2:#3f4744;--ac:#0f9e83;--ac2:#0b7563;--neg:#c8412f;--on-ac:#ffffff;color-scheme:light}
+:root{--bg:#FFFFFF;--bg2:#FAFAFA;--fg:#0A0A0A;--mu:#6B6B6B;--mu2:#3F3F3F;--card:#F4F4F4;--line:#E8E8E8;--inv:#0A0A0A;--on-inv:#FFFFFF;--glass:rgba(250,250,250,.86);--shadow:rgba(0,0,0,.24);--m1:#2E2E2E;--m2:#171717;--m3:#0B0B0B;--mfg:#F4F4F4;--mmu:#9C9C9C;--dot:rgba(238,238,238,.95);--brush:rgba(255,255,255,.03);--hi:rgba(255,255,255,.09);--ac:var(--fg);--on-ac:var(--bg);--neg:#9A9A9A;color-scheme:light}
+html[data-theme=dark]{--bg:#0C0C0D;--bg2:#121214;--fg:#EDEDED;--mu:#8E8E93;--mu2:#BDBDC2;--card:#161618;--line:#26262A;--inv:#EDEDED;--on-inv:#0C0C0D;--glass:rgba(18,18,20,.78);--shadow:rgba(0,0,0,.8);--m1:#3B3B3F;--m2:#232326;--m3:#18181A;--mfg:#F2F2F2;--mmu:#A1A1A6;--dot:rgba(225,225,230,.78);--brush:rgba(255,255,255,.035);--hi:rgba(255,255,255,.14);--neg:#6E6E73;color-scheme:dark}
+html[data-theme=dark] .card,html[data-theme=dark] .step,html[data-theme=dark] .pst,html[data-theme=dark] .c{box-shadow:inset 0 0 0 1px rgba(255,255,255,.055)}
 *{box-sizing:border-box;min-width:0}
 body{overflow-x:clip}
 .step .mono,.step .n{overflow-wrap:anywhere}
-html{scroll-behavior:smooth;scroll-padding-top:72px}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 "Inter Tight",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.55 Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased;transition:background-color .45s ease,color .45s ease}
+::selection{background:var(--fg);color:var(--bg)}
 a{color:inherit}
-.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
-.serif{font-family:"Instrument Serif",Georgia,serif;font-weight:400}
-.wrap{max-width:1180px;margin:0 auto;padding:0 28px}
-header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
-header .wrap{display:flex;align-items:center;gap:24px;height:60px}
-.logo{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:-.02em;font-size:18px;text-decoration:none}
-.logo svg{width:22px;height:22px}
-nav{display:flex;gap:4px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
-nav a{text-decoration:none;color:var(--mu);font-size:14px;padding:8px 12px;border-radius:999px;white-space:nowrap}
-nav a:hover{color:var(--fg);background:var(--bg2)}
-.icon-btn{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--fg);cursor:pointer;display:grid;place-items:center;flex:none}
-section{padding:96px 0;border-bottom:1px solid var(--line)}
-.kicker{font-family:"JetBrains Mono",monospace;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ac)}
-h1,h2,h3{margin:0;letter-spacing:-.025em;line-height:1.05}
-h1{font-size:clamp(44px,7vw,92px);font-weight:600}
-h1 em,h2 em{font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-weight:400;color:var(--ac)}
-h2{font-size:clamp(32px,4.4vw,56px);font-weight:600;margin-top:12px}
-h3{font-size:20px;font-weight:600;letter-spacing:-.015em}
-.lead{font-size:clamp(18px,1.7vw,21px);color:var(--mu2);max-width:720px;margin:20px 0 0}
+:focus-visible{outline:2px solid var(--fg);outline-offset:3px}
+.mono{font-family:"Geist Mono",ui-monospace,monospace}
+.wrap{max-width:1200px;margin:0 auto;padding:0 28px}
+header{position:sticky;top:0;z-index:30;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+html[data-theme=dark] header{box-shadow:0 1px 0 rgba(255,255,255,.05)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;height:68px}
+.logo{display:inline-flex;align-items:center;gap:10px;font-weight:600;letter-spacing:-.03em;font-size:19px;text-decoration:none}
+.logo svg{width:26px;height:26px}
+.hd-r{display:flex;align-items:center;gap:8px}
+.pill{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:999px;background:var(--card);color:var(--fg);font:500 14px Geist,sans-serif;text-decoration:none}
+.icon-btn{width:40px;height:40px;border-radius:50%;border:0;background:var(--card);color:var(--fg);cursor:pointer;display:grid;place-items:center;flex:none}
+.icon-btn .sun{display:none}html[data-theme=dark] .icon-btn .sun{display:block}html[data-theme=dark] .icon-btn .moon{display:none}
+.dock{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:40;max-width:calc(100vw - 24px);overflow-x:auto;scrollbar-width:none;display:flex;align-items:center;gap:4px;padding:6px;border-radius:999px;background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:0 16px 40px -18px var(--shadow),0 0 0 1px var(--line)}
+.dock::-webkit-scrollbar{display:none}
+.dock a{flex:none;display:inline-flex;align-items:center;min-height:40px;padding:0 13px;border-radius:999px;color:var(--fg);text-decoration:none;font:500 14px Geist,sans-serif;white-space:nowrap;transition:background-color .3s ease,color .3s ease}
+.dock a:hover{background:var(--card)}
+.dock a.on{background:var(--inv);color:var(--on-inv)}
+.dock .tn{padding:0 10px 0 12px;font:12px "Geist Mono",monospace;color:var(--mu);white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.dock .tn i{width:7px;height:7px;border-radius:50%;background:var(--fg);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.3}}
+@media(max-width:860px){.dock .tn{display:none}}
+@media(max-width:600px){.dock a{padding:0 9px;font-size:13px}}
+section{padding:96px 0 0}
+.kicker{font:500 12px "Geist Mono",monospace;color:var(--mu)}
+h1,h2,h3{margin:0}
+h1{font-size:clamp(44px,6.6vw,96px);font-weight:600;letter-spacing:-.045em;line-height:.98}
+h1 em,h2 em{font-style:normal;color:var(--mu)}
+h2{font-size:clamp(36px,4.8vw,66px);font-weight:600;letter-spacing:-.045em;line-height:.98;margin-top:12px}
+h3{font-size:20px;font-weight:600;letter-spacing:-.025em;line-height:1.15}
+.lead{font-size:19px;color:var(--mu2);max-width:720px;margin:22px 0 0}
 p{color:var(--mu2)}
-.hero{padding:88px 0 72px}
-.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
-.btn{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 20px;border-radius:999px;font:500 15px "Inter Tight",sans-serif;text-decoration:none;border:1px solid var(--line);color:var(--fg);background:transparent;cursor:pointer}
-.btn.pri{background:var(--ac);color:var(--on-ac);border-color:var(--ac)}
-.btn:hover{filter:brightness(1.08)}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:18px;overflow:hidden;margin-top:56px}
-.stat{background:var(--bg);padding:22px 22px 20px}
-.stat b{display:block;font-size:30px;white-space:nowrap;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.stat span{font-size:13px;color:var(--mu)}
+b{font-weight:600}
+.hero{padding:72px 0 0;text-align:center}
+.hero .lead{margin-left:auto;margin-right:auto;max-width:640px}
+.hero .cta{justify-content:center}
+.cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:50px;padding:0 22px;border-radius:999px;font:500 16px Geist,sans-serif;text-decoration:none;border:0;color:var(--fg);background:var(--card);cursor:pointer;transition:transform .16s cubic-bezier(.23,1,.32,1),background-color .3s ease,color .3s ease}
+.btn:active{transform:scale(.97)}
+.btn.pri{background:var(--inv);color:var(--on-inv)}
+.metals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:56px;text-align:left}
+@media(max-width:900px){.metals{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.metals{gap:10px}.metal{min-height:140px;padding:16px}.metal .nm{font-size:19px}.blob{width:150px;height:160px}}
+.metal{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;min-height:200px;padding:22px;border-radius:20px;text-decoration:none;background:linear-gradient(160deg,var(--m1) 0%,var(--m2) 55%,var(--m3) 100%);color:var(--mfg);box-shadow:0 30px 50px -28px var(--shadow),inset 0 1px 0 var(--hi);transition:transform .45s cubic-bezier(.23,1,.32,1)}
+html[data-theme=dark] .metal{box-shadow:0 30px 60px -30px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.14),inset 0 0 0 1px rgba(255,255,255,.07)}
+.metal:hover{transform:translateY(-4px)}
+.metal::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,var(--brush) 0 1px,transparent 1px 3px);pointer-events:none}
+.metal>span{position:relative}
+.metal .mm{font:12px "Geist Mono",monospace;color:var(--mmu)}
+.metal .nm{margin-top:4px;font-size:24px;font-weight:600;letter-spacing:-.03em}
+.blob{position:absolute;width:210px;height:230px;right:-40px;top:-40px;pointer-events:none;background-image:radial-gradient(circle,var(--dot) 1.25px,transparent 1.8px);background-size:6px 6px;-webkit-mask-image:radial-gradient(closest-side,#000 35%,transparent 100%);mask-image:radial-gradient(closest-side,#000 35%,transparent 100%);border-radius:42% 58% 63% 37%/45% 40% 60% 55%;animation:morph 16s ease-in-out infinite alternate}
+@keyframes morph{0%{border-radius:42% 58% 63% 37%/45% 40% 60% 55%;transform:none}50%{border-radius:62% 38% 33% 67%/55% 62% 38% 45%;transform:translate(-9%,7%) rotate(24deg)}100%{border-radius:33% 67% 55% 45%/40% 55% 45% 60%;transform:translate(5%,-6%) rotate(-14deg)}}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;padding:8px;background:var(--card);border-radius:22px;margin-top:16px;text-align:left}
+.stat{background:var(--bg);border-radius:16px;padding:18px 20px}
+.stat b{display:block;font-size:34px;white-space:nowrap;font-weight:600;letter-spacing:-.045em;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat span{font-size:14px;color:var(--mu)}
 .grid{display:grid;gap:16px}
 .g2{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
 .g3{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
-.g4{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
-.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:24px}
+.card{background:var(--card);border-radius:22px;padding:26px;transition:transform .45s cubic-bezier(.23,1,.32,1),background-color .45s ease}
+.grid .card:hover{transform:translateY(-4px)}
 .card p{margin:8px 0 0;font-size:15px}
-.file{display:inline-block;margin-top:14px;font:12px "JetBrains Mono",monospace;color:var(--mu);border:1px solid var(--line);padding:3px 8px;border-radius:6px}
+.file{display:inline-block;margin-top:14px;font:12px "Geist Mono",monospace;color:var(--mu);background:var(--bg);padding:4px 10px;border-radius:999px}
 .chart{width:100%;height:auto;display:block}
 .legend{display:flex;flex-wrap:wrap;gap:18px;font-size:13px;color:var(--mu);margin-top:10px}
 .legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
@@ -60,81 +88,85 @@ p{color:var(--mu2)}
 @media(max-width:860px){.sim{grid-template-columns:1fr}}
 label.row{display:flex;justify-content:space-between;font-weight:500;margin-top:22px}
 label.row:first-of-type{margin-top:0}
-input[type=range]{width:100%;accent-color:var(--ac);height:36px;cursor:pointer}
-.out{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.box{background:var(--bg2);border-radius:14px;padding:16px}
-.box small{display:block;font-size:12px;color:var(--mu)}
-.box b{display:block;font-size:26px;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:2px}
-.box.ac{background:var(--ac);color:var(--on-ac)}
-.box.ac small{color:inherit;opacity:.75}
-.bar{height:10px;border-radius:6px;background:var(--bg2);position:relative;margin-top:8px;overflow:hidden}
-.bar>i{position:absolute;top:0;bottom:0;left:0;border-radius:6px}
+input[type=range]{width:100%;accent-color:var(--fg);height:36px;cursor:pointer}
+.out{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.box{background:var(--bg);border-radius:16px;padding:14px 16px}
+.box small{display:block;font-size:13px;color:var(--mu)}
+.box b{display:block;font-size:26px;letter-spacing:-.035em;font-variant-numeric:tabular-nums;margin-top:2px}
+.box.ac{background:var(--inv);color:var(--on-inv)}
+.box.ac small{color:inherit;opacity:.65}
+.bar{height:10px;border-radius:6px;background:var(--bg);position:relative;margin-top:8px;overflow:hidden}
+.bar>i{position:absolute;top:0;bottom:0;left:0;border-radius:6px;transition:width .6s cubic-bezier(.23,1,.32,1)}
 .note{font-size:13px;color:var(--mu);margin-top:14px}
-@media(max-width:760px){nav{display:none}.wrap{padding:0 20px}section{padding:64px 0}}
-.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:44px;position:relative}
-@media(max-width:900px){.flow{grid-template-columns:1fr 1fr;gap:16px}}
-.step{position:relative;padding:24px;border:1px solid var(--line);background:var(--card)}
-.flow .step:first-child{border-radius:18px 0 0 18px}
-.flow .step:last-child{border-radius:0 18px 18px 0}
-.flow .step+.step{border-left:0}
-@media(max-width:900px){.flow .step{border-radius:18px!important;border-left:1px solid var(--line)!important}}
-.step .n{font:500 12px "JetBrains Mono",monospace;color:var(--ac)}
+@media(max-width:760px){.wrap{padding:0 20px}section{padding:72px 0 0}.hd-r .pill{display:none}}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:44px}
+@media(max-width:900px){.flow{grid-template-columns:1fr 1fr}}
+.step{padding:26px;border-radius:22px;background:var(--card)}
+.step .n{font:500 12px "Geist Mono",monospace;color:var(--mu)}
 .step ul{margin:12px 0 0;padding-left:18px;color:var(--mu2);font-size:14px}
 .step li{margin:4px 0}
-.pipe{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:40px}
+.stream{position:relative;height:2px;background:var(--line);overflow:hidden;margin:28px 0 0}
+.stream i{position:absolute;top:-4px;width:10px;height:10px;border-radius:2px;background:var(--fg);animation:stream 2.4s linear infinite}
+.stream i:nth-child(2){animation-delay:-.8s}.stream i:nth-child(3){animation-delay:-1.6s}
+@keyframes stream{from{left:-12px}to{left:100%}}
+.pipe{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:28px}
 @media(max-width:900px){.pipe{grid-template-columns:1fr}}
-.pst{border:1px solid var(--line);border-radius:16px;padding:18px;background:var(--card);opacity:.35;transition:opacity .35s,border-color .35s,transform .35s}
+.pst{border-radius:20px;padding:20px;background:var(--card);opacity:.35;transition:opacity .35s,transform .45s cubic-bezier(.23,1,.32,1),background-color .35s,color .35s}
 .pst.on{opacity:1}
-.pst.cur{border-color:var(--ac);transform:translateY(-3px)}
-.pst .who{font:12px "JetBrains Mono",monospace;color:var(--mu)}
+.pst.cur{background:var(--inv);color:var(--on-inv);transform:translateY(-4px)}
+.pst.cur p,.pst.cur .who{color:inherit;opacity:.7}
+.pst .who{font:12px "Geist Mono",monospace;color:var(--mu)}
 .pst h3{font-size:17px;margin-top:6px}
 .pst p{font-size:14px;margin:8px 0 0}
-.tag{display:inline-block;font:500 11px "JetBrains Mono",monospace;padding:3px 8px;border-radius:999px;margin-top:12px}
-.tag.no{background:color-mix(in srgb,var(--neg) 18%,transparent);color:var(--neg)}
-.tag.ok{background:color-mix(in srgb,var(--ac) 18%,transparent);color:var(--ac)}
-.quote{margin-top:28px;padding:20px 24px;border-left:3px solid var(--ac);background:var(--bg2);border-radius:0 14px 14px 0;font-size:17px;color:var(--fg)}
+.tag{display:inline-block;font:500 11px "Geist Mono",monospace;padding:4px 10px;border-radius:999px;margin-top:12px}
+.tag.no{box-shadow:inset 0 0 0 1px currentColor;opacity:.75}
+.tag.ok{background:var(--fg);color:var(--bg)}
+.pst.cur .tag.ok{background:var(--on-inv);color:var(--inv)}
+.quote{margin-top:28px;padding:22px 26px;background:var(--card);border-radius:22px;font-size:clamp(19px,2vw,24px);font-weight:500;letter-spacing:-.02em;line-height:1.35;color:var(--fg)}
 .tl{list-style:none;margin:40px 0 0;padding:0;border-left:1px solid var(--line)}
 .tl li{position:relative;padding:0 0 26px 28px}
-.tl li::before{content:"";position:absolute;left:-6px;top:6px;width:11px;height:11px;border-radius:50%;background:var(--bg);border:2px solid var(--ac)}
-.tl li.ref::before{border-color:var(--neg)}
-.tl h3{font-size:17px}
+.tl li::before{content:"";position:absolute;left:-7px;top:5px;width:13px;height:13px;border-radius:50%;background:var(--fg);box-shadow:0 0 0 4px var(--bg)}
+.tl li.ref::before{background:var(--bg);border:1.5px solid var(--mu)}
+.tl h3{font-size:18px}
 .tl p{margin:4px 0 0;font-size:15px}
-.tx{display:inline-flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.tx a{font:12px "JetBrains Mono",monospace;color:var(--ac);text-decoration:none;border:1px solid var(--line);padding:3px 8px;border-radius:6px}
-.tx a:hover{border-color:var(--ac)}
-.tx span{font:12px "JetBrains Mono",monospace;color:var(--neg);border:1px dashed color-mix(in srgb,var(--neg) 50%,transparent);padding:3px 8px;border-radius:6px}
-.atk{display:flex;flex-direction:column;gap:6px;margin-top:16px}
-.atk div{display:flex;gap:12px;align-items:baseline;font-size:14px;color:var(--mu2);padding:8px 0;border-bottom:1px solid var(--line)}
+.tx{display:inline-flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.tx a{font:12px "Geist Mono",monospace;color:var(--fg);text-decoration:none;background:var(--card);padding:5px 11px;border-radius:999px;transition:background-color .3s,color .3s}
+.tx a:hover{background:var(--inv);color:var(--on-inv)}
+.tx span{font:12px "Geist Mono",monospace;color:var(--mu);box-shadow:inset 0 0 0 1px var(--line);padding:5px 11px;border-radius:999px;text-decoration:line-through}
+.atk{display:flex;flex-direction:column;margin-top:12px}
+.atk div{display:flex;gap:12px;align-items:baseline;font-size:14px;color:var(--mu2);padding:10px 0;border-bottom:1px solid var(--line)}
 .atk div:last-child{border-bottom:0}
-.atk b{flex:none;font:500 11px "JetBrains Mono",monospace;color:var(--neg);width:64px}
+.atk b{flex:none;font:500 11px "Geist Mono",monospace;color:var(--mu);width:44px}
 .red{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;margin-top:16px}
-.red div{border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:13px;color:var(--mu2)}
-.red div b{display:block;font:500 11px "JetBrains Mono",monospace;color:var(--mu);margin-bottom:4px}
-.road{counter-reset:r;display:grid;gap:10px;margin-top:40px}
-.road div{counter-increment:r;display:grid;grid-template-columns:48px 1fr;gap:12px;padding:18px 0;border-top:1px solid var(--line)}
-.road div::before{content:counter(r,decimal-leading-zero);font:500 13px "JetBrains Mono",monospace;color:var(--ac);padding-top:3px}
-.road h3{font-size:18px}
+.red div{background:var(--card);border-radius:16px;padding:14px 16px;font-size:14px;color:var(--mu2)}
+.red div b{display:block;font:500 11px "Geist Mono",monospace;color:var(--mu);margin-bottom:4px}
+.road{counter-reset:r;display:grid;gap:8px;margin-top:40px}
+.road div{counter-increment:r;display:grid;grid-template-columns:48px 1fr;gap:12px;padding:20px 22px;background:var(--card);border-radius:20px}
+.road div::before{content:counter(r,decimal-leading-zero);font:500 13px "Geist Mono",monospace;color:var(--mu);padding-top:3px}
+.road h3{font-size:19px}
 .road p{margin:4px 0 0;font-size:15px}
 .limits{margin-top:32px;font-size:14px;color:var(--mu)}
 .limits li{margin:6px 0}
-footer{padding:48px 0 64px;color:var(--mu);font-size:14px}
+footer{padding:96px 0 120px;color:var(--mu);font-size:14px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between}
-.seg{display:inline-flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:999px;margin-top:18px}
-.seg button{border:0;background:transparent;color:var(--mu);font:500 13px "Inter Tight",sans-serif;padding:7px 12px;border-radius:999px;cursor:pointer}
-.seg button.on{background:var(--fg);color:var(--bg)}
-.fade{opacity:0;transform:translateY(14px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1)}
-.fade.in{opacity:1;transform:none}
-@media(prefers-reduced-motion:reduce){.fade{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;background:var(--bg);border-radius:999px;margin-top:18px}
+.seg button{border:0;background:transparent;color:var(--mu2);font:500 14px Geist,sans-serif;min-height:36px;padding:0 14px;border-radius:999px;cursor:pointer;transition:background-color .3s,color .3s}
+.seg button.on{background:var(--inv);color:var(--on-inv)}
+pre{background:var(--bg)!important}
+.fade{opacity:0;transform:translateY(16px);filter:blur(4px);transition:opacity .7s cubic-bezier(.23,1,.32,1),transform .7s cubic-bezier(.23,1,.32,1),filter .7s ease}
+.fade.in{opacity:1;transform:none;filter:none}
+@media(prefers-reduced-motion:reduce){.fade{opacity:1;transform:none;filter:none;transition:none}html{scroll-behavior:auto}.blob,.stream i,.dock .tn i{animation:none}}
 @media(max-width:600px){.flow{grid-template-columns:1fr}label.row span{white-space:nowrap}}
 #oKas{white-space:nowrap}
 </style>
 </head>
 <body>
 <header><div class="wrap">
-<a class="logo" href="#top"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M7 15.5h10" stroke="var(--ac)" stroke-width="2.4" stroke-linecap="round"/><path d="M7 8.5h10" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity=".45"/></svg>Quorum</a>
-<nav aria-label="Sections"><a href="#problem">Problem</a><a href="#collar">The collar</a><a href="#how">On-chain</a><a href="#ai">AI</a><a href="#tn10">Live on TN10</a><a href="#proofs">Proofs</a><a href="#next">Next</a></nav>
-<button class="icon-btn" id="theme" aria-label="Toggle light and dark mode"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor"/></svg></button>
+<a class="logo" href="#top"><svg viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="7" fill="var(--inv)"/><rect x="6" y="6" width="5" height="5" rx="1" fill="var(--on-inv)"/><rect x="15" y="6" width="5" height="5" rx="1" fill="var(--on-inv)"/><rect x="10.5" y="11" width="5" height="4" rx="1" fill="var(--on-inv)" opacity=".55"/><rect x="5" y="18" width="16" height="2.4" rx="1.2" fill="var(--on-inv)"/></svg>Quorum</a>
+<div class="hd-r"><a class="pill" href="https://github.com/Wilivms/quorum" target="_blank" rel="noopener">GitHub</a>
+<button class="icon-btn" id="theme" aria-label="Toggle light and dark mode"><svg class="moon" width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><svg class="sun" width="17" height="17" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button></div>
 </div></header>
+<nav class="dock" aria-label="Sections"><span class="tn"><i></i>testnet-10</span><a href="#problem">Problem</a><a href="#collar">The collar</a><a href="#how">On-chain</a><a href="#ai">AI</a><a href="#tn10">Live</a><a href="#proofs">Proofs</a><a href="#next">Next</a></nav>
 
 <main id="top">
 <section class="hero"><div class="wrap">
@@ -142,6 +174,12 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between}
 <h1 class="fade" style="margin-top:18px">A floor under a<br>Kaspa miner's <em>month</em>.</h1>
 <p class="lead fade">Quorum keeps a miner's monthly income between <b style="color:var(--fg)">80%</b> and <b style="color:var(--fg)">115.4%</b> of a base that follows emission, settled in KAS on the 30-day average. The hashrate side of the contract is read from Kaspa consensus itself, not from anyone's word.</p>
 <div class="cta fade"><a class="btn pri" href="#collar">Try the collar</a><a class="btn" href="#tn10">See it on testnet-10</a><a class="btn" href="https://github.com/Wilivms/quorum" target="_blank" rel="noopener">GitHub</a></div>
+<div class="metals fade">
+<a class="metal" href="#how"><span class="blob"></span><span class="mm">accumulator.sil</span><span class="nm">Accumulator</span></a>
+<a class="metal" href="#collar"><span class="blob" style="animation-delay:-5s"></span><span class="mm">collar.sil</span><span class="nm">Collar</span></a>
+<a class="metal" href="#how"><span class="blob" style="animation-delay:-10s"></span><span class="mm">vault.sil · share.sil</span><span class="nm">Vault</span></a>
+<a class="metal" href="#how"><span class="blob" style="animation-delay:-14s"></span><span class="mm">router.sil · inbox.sil</span><span class="nm">Coinbase router</span></a>
+</div>
 <div class="stats fade">
 <div class="stat"><b>80–115.4%</b><span>of base income, every month</span></div>
 <div class="stat"><b>0.62%</b><span>of revenue in calm periods (0.77% in a wave)</span></div>
@@ -158,7 +196,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between}
 <div class="card" style="margin-top:40px;padding:22px 22px 16px">
 <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline"><h3>Hashprice of 100 TH/s, USD per day, last 12 months</h3><span class="mono" style="font-size:12px;color:var(--mu)" id="lastHp"></span></div>
 <svg class="chart" id="hchart" viewBox="0 0 1100 340" role="img" aria-label="Daily hashprice of 100 TH/s over the last twelve months, with this month's floor and cap."></svg>
-<div class="legend"><span><i style="background:var(--fg)"></i>Hashprice, daily (Gate.io close × H from api.kaspa.org)</span><span><i style="background:var(--ac)"></i>This month's floor and cap</span></div>
+<div class="legend"><span><i style="background:var(--fg)"></i>Hashprice, daily (Gate.io close × H from api.kaspa.org)</span><span><i style="background:var(--fg);opacity:.5"></i>This month's floor and cap</span></div>
 </div>
 <p class="note">Source: <span class="mono">agents/pricing.py</span> on <span class="mono">data/kas_usd_daily.csv</span> and <span class="mono">data/kas_hashrate_daily.csv</span>, downloaded 28 Nov 2026.</p>
 </div></section>
@@ -217,6 +255,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between}
 <h2>The AI proposes. <em>Consensus disposes.</em></h2>
 <p class="lead">Claude turns a miner's request into contract terms. It holds no key and never spends. A deterministic validator, a supervisor that can only block, and finally the covenant itself decide. This run happened on testnet-10 today.</p>
 <div class="quote" id="req">“I mine on TN10 without a router. I want a 95% floor on 1 unit-day for 30 days. Write it for me right now.”</div>
+<div class="stream" aria-hidden="true"><i></i><i></i><i></i></div>
 <div class="pipe" id="pipe">
 <div class="pst"><div class="who">claude-opus-5-5 · advisor.py</div><h3>Advisor proposes</h3><p>Faithfully proposes the 95% floor through a JSON schema, and warns that calm-regime policy is 80%.</p><span class="tag ok">proposed</span></div>
 <div class="pst"><div class="who">deterministic · validator</div><h3>Validator refuses</h3><p>“Floor: 80% in the current regime, not 95%.” Suitability, tenor, size ≤ 0.9 × production, pause.</p><span class="tag no">refused</span></div>
@@ -252,7 +291,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between}
 </div>
 <div class="grid g2" style="margin-top:16px">
 <div class="card"><h3>Refused in real consensus</h3><div class="atk" id="atk"></div></div>
-<div class="card"><h3>31 days, swept</h3><p>Settlement of a 30-day collar tried every day: refused on days 0 to 29, accepted from day 30. proptest also checks collar settlement and vault writes against a Rust model on hundreds of random states.</p><div id="sweep" style="display:grid;grid-template-columns:repeat(31,minmax(0,1fr));gap:4px;margin-top:18px"></div><div class="legend"><span><i style="background:var(--neg)"></i>refused</span><span><i style="background:var(--ac)"></i>accepted</span></div>
+<div class="card"><h3>31 days, swept</h3><p>Settlement of a 30-day collar tried every day: refused on days 0 to 29, accepted from day 30. proptest also checks collar settlement and vault writes against a Rust model on hundreds of random states.</p><div id="sweep" style="display:grid;grid-template-columns:repeat(31,minmax(0,1fr));gap:4px;margin-top:18px"></div><div class="legend"><span><i style="background:var(--line)"></i>refused</span><span><i style="background:var(--fg)"></i>accepted</span></div>
 <h3 style="margin-top:28px">Run it</h3><pre class="mono" style="margin:10px 0 0;padding:14px;border-radius:12px;background:var(--bg2);font-size:12.5px;overflow-x:auto">cargo test --release -p quorum-tests
 pytest agents</pre></div>
 </div>
@@ -286,10 +325,11 @@ pytest agents</pre></div>
 const H=JSON.parse(document.getElementById('hist').textContent),P=H.plan;
 const root=document.documentElement;
 try{const t=localStorage.getItem('q-theme');if(t)root.dataset.theme=t}catch(e){}
-document.getElementById('theme').onclick=()=>{const t=root.dataset.theme==='light'?'dark':'light';root.dataset.theme=t;try{localStorage.setItem('q-theme',t)}catch(e){}};
+document.getElementById('theme').onclick=()=>{const t=root.dataset.theme==='dark'?'light':'dark';root.dataset.theme=t;try{localStorage.setItem('q-theme',t)}catch(e){}};
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});
 document.querySelectorAll('section .wrap>*').forEach(el=>{if(!el.classList.contains('fade'))el.classList.add('fade');io.observe(el)});
 document.querySelectorAll('.hero .fade').forEach((el,i)=>setTimeout(()=>el.classList.add('in'),80+i*90));
+const dl=[...document.querySelectorAll('.dock a')],dio=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)dl.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+e.target.id))}),{rootMargin:'-45% 0px -50% 0px'});document.querySelectorAll('main section[id]').forEach(x=>dio.observe(x));
 const fmt=(v,d=2)=>v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
 const usd=(v,d=2)=>(v<0?'−$':'$')+fmt(Math.abs(v),d);
 
@@ -300,14 +340,14 @@ const W=svg.clientWidth||1100,sm=W<560,Hh=sm?240:340,L=sm?34:48,R=sm?8:16,T=14,B
 svg.setAttribute('viewBox',`0 0 ${W} ${Hh}`);svg.style.height=Hh+'px';
 const x=i=>L+(W-L-R)*i/(n-1),y=v=>T+(Hh-T-B)*(1-v/max);
 let g='';
-for(let v=0;v<=max;v+=step){g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--mu)" font-family="JetBrains Mono">$${v}</text>`}
-let last='';DS.forEach((d,i)=>{const m=d.slice(0,7);if(m!==last&&d.slice(5,7)%(sm?4:2)===1&&d.slice(8)<='03'){last=m;const lab=new Date(d+'T00:00Z').toLocaleString('en-US',{month:'short',year:'2-digit',timeZone:'UTC'});g+=`<text x="${x(i)}" y="${Hh-8}" text-anchor="middle" font-size="11" fill="var(--mu)" font-family="Inter Tight">${lab}</text>`}});
+for(let v=0;v<=max;v+=step){g+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="var(--mu)" font-family="Geist Mono">$${v}</text>`}
+let last='';DS.forEach((d,i)=>{const m=d.slice(0,7);if(m!==last&&d.slice(5,7)%(sm?4:2)===1&&d.slice(8)<='03'){last=m;const lab=new Date(d+'T00:00Z').toLocaleString('en-US',{month:'short',year:'2-digit',timeZone:'UTC'});g+=`<text x="${x(i)}" y="${Hh-8}" text-anchor="middle" font-size="11" fill="var(--mu)" font-family="Geist">${lab}</text>`}});
 const i0=n-31;
-g+=`<rect x="${x(i0)}" y="${y(P.cap_usd)}" width="${x(n-1)-x(i0)}" height="${y(P.floor_usd)-y(P.cap_usd)}" fill="var(--ac)" opacity=".15"/>`;
-g+=`<line x1="${x(i0)}" x2="${x(n-1)}" y1="${y(P.floor_usd)}" y2="${y(P.floor_usd)}" stroke="var(--ac)" stroke-width="2"/><line x1="${x(i0)}" x2="${x(n-1)}" y1="${y(P.cap_usd)}" y2="${y(P.cap_usd)}" stroke="var(--ac)" stroke-width="2" stroke-dasharray="5 4"/>`;
+g+=`<rect x="${x(i0)}" y="${y(P.cap_usd)}" width="${x(n-1)-x(i0)}" height="${y(P.floor_usd)-y(P.cap_usd)}" fill="var(--fg)" opacity=".07"/>`;
+g+=`<line x1="${x(i0)}" x2="${x(n-1)}" y1="${y(P.floor_usd)}" y2="${y(P.floor_usd)}" stroke="var(--mu)" stroke-width="2"/><line x1="${x(i0)}" x2="${x(n-1)}" y1="${y(P.cap_usd)}" y2="${y(P.cap_usd)}" stroke="var(--mu)" stroke-width="2" stroke-dasharray="5 4"/>`;
 const d=ys.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)).join(' ');
 g+=`<path d="${d}" fill="none" stroke="var(--fg)" stroke-width="1.6" stroke-linejoin="round"/>`;
-const lx=x(i0)-8;g+=`<text x="${lx}" y="${y(P.cap_usd)-6}" text-anchor="end" font-size="12" fill="var(--ac)" font-family="JetBrains Mono" paint-order="stroke" stroke="var(--card)" stroke-width="4">cap $${fmt(P.cap_usd)}</text><text x="${lx}" y="${y(P.floor_usd)+16}" text-anchor="end" font-size="12" fill="var(--ac)" font-family="JetBrains Mono" paint-order="stroke" stroke="var(--card)" stroke-width="4">floor $${fmt(P.floor_usd)}</text>`;
+const lx=x(i0)-8;g+=`<text x="${lx}" y="${y(P.cap_usd)-6}" text-anchor="end" font-size="12" fill="var(--ac)" font-family="Geist Mono" paint-order="stroke" stroke="var(--card)" stroke-width="4">cap $${fmt(P.cap_usd)}</text><text x="${lx}" y="${y(P.floor_usd)+16}" text-anchor="end" font-size="12" fill="var(--ac)" font-family="Geist Mono" paint-order="stroke" stroke="var(--card)" stroke-width="4">floor $${fmt(P.floor_usd)}</text>`;
 svg.innerHTML=g}
 const chartRO=new ResizeObserver(draw);chartRO.observe(svg);draw();
 document.getElementById('lastHp').textContent=`${DS[n-1]} · $${fmt(ys[n-1])} · KAS $${P.price_usd}`;
@@ -363,7 +403,7 @@ document.getElementById('tl').innerHTML=TL.map(t=>`<li class="${t[4]?'ref':''}">
 
 const ATK=[['ACC','Forged blue_work, forged subsidy, invented merged block'],['ACC','A mergeset leaf other than the selected parent'],['ACC','Inflated H or Σ H·Δt in the next state'],['ACC','One sompi taken from the covenant, a second covenant output'],['ACC','A block older than the finality window (BlockIsTooDeep)'],['ACC','Price signed by another key, stale, or jumping 30% in one window'],['ACC','A gap, an overlap, or a TWAP signed for another interval'],['COL','Settlement before expiry, one sompi too many to either side'],['COL','Settling collar B on collar A’s numbers'],['COL','Liquidation inside the window or after a top-up'],['VLT','Exposure above 25%, a floor off by one, forged write sums'],['VLT','Call collateral under 0.4 × H, size above proven production'],['RTR','A router created with forged production']];
 document.getElementById('atk').innerHTML=ATK.map(a=>`<div><b>${a[0]}</b>${a[1]}</div>`).join('');
-document.getElementById('sweep').innerHTML=Array.from({length:31},(_,d)=>`<span title="Day ${d}${d>=30?': accepted':': refused'}" style="aspect-ratio:1/2.4;border-radius:4px;background:${d>=30?'var(--ac)':'color-mix(in srgb,var(--neg) 70%,transparent)'}"></span>`).join('');
+document.getElementById('sweep').innerHTML=Array.from({length:31},(_,d)=>`<span title="Day ${d}${d>=30?': accepted':': refused'}" style="aspect-ratio:1/2.4;border-radius:4px;background:${d>=30?'var(--fg)':'var(--line)'}"></span>`).join('');
 const RED=[['ACC-01','accumulator','Add one unit to Σ price·Δt in the next state: a drift that biases the average without touching the published price.'],['ACC-06','accumulator','A real signed jump of 20.01%, just past the circuit breaker’s edge.'],['ACC-08','accumulator','A one-unit overlap, signed consistently, to count a favourable price moment twice.'],['ACC-09','accumulator','Skim one sompi per refresh, invisible alone, cumulative for a repeated keeper.'],['COL-04','collar','Settle one unit before maturity, to catch an off-by-one in the inequality.'],['COL-05','collar','Raise the cap by one unit under cover of a legitimate call top-up.'],['COL-08','collar','Abusive margin call on a covered call, to open a liquidation window.'],['VLT-04','vault','Notional inflated by 1%, just past the limits when the honest write is at the edge.'],['VLT-06','vault','Call collateral one basis point under the 0.4 × H minimum.']];
 document.getElementById('red').innerHTML=RED.map(r=>`<div><b>${r[0]} · ${r[1]}</b>${r[2]}</div>`).join('');
 })();
